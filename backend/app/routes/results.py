@@ -10,7 +10,7 @@ from app.models.question import Question
 from app.models.result import Result
 from app.schemas.result import ResultCreate, ResultResponse, BatchResultCreate, BatchResultResponse
 from app.services.results import submit_batch_results
-from app.utils.security import get_current_user
+from app.utils.security import require_teacher
 from app.models.concept import Concept
 from app.models.subject import Subject
 
@@ -21,7 +21,7 @@ router = APIRouter(prefix="/results", tags=["Results"])
 def create_result(
     result_data: ResultCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_teacher),
 ):
     student = (
         db.query(Student)
@@ -34,7 +34,7 @@ def create_result(
     )
 
     if not student:
-        raise HTTPException(status_code=404, detail="Student not found")
+        raise HTTPException(status_code=404, detail="Nxenesi nuk u gjet")
 
     question = (
         db.query(Question)
@@ -48,7 +48,7 @@ def create_result(
     )
 
     if not question:
-        raise HTTPException(status_code=404, detail="Question not found")
+        raise HTTPException(status_code=404, detail="Pyetja nuk u gjet")
 
     existing_result = (
         db.query(Result)
@@ -62,7 +62,7 @@ def create_result(
     if existing_result:
         raise HTTPException(
             status_code=400,
-            detail="Result already exists for this student and question",
+            detail="Rezultati ekziston tashmë per kete nxenes dhe pyetje",
         )
 
     new_result = Result(
@@ -82,7 +82,7 @@ def create_result(
 def create_batch_results(
     batch_data: BatchResultCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_teacher),
 ):
     return submit_batch_results(batch_data, db, current_user)
 
@@ -90,7 +90,7 @@ def create_batch_results(
 @router.get("/", response_model=list[ResultResponse])
 def get_my_results(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_teacher),
 ):
     results = (
         db.query(Result)
@@ -107,7 +107,7 @@ def get_my_results(
 def get_results_by_student(
     student_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_teacher),
 ):
     student = (
         db.query(Student)
@@ -120,7 +120,7 @@ def get_results_by_student(
     )
 
     if not student:
-        raise HTTPException(status_code=404, detail="Student not found")
+        raise HTTPException(status_code=404, detail="Nxenesi nuk u gjet")
 
     results = (
         db.query(Result, Question, Concept, Subject)
@@ -152,7 +152,7 @@ def get_results_by_student(
 def delete_result(
     result_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_teacher),
 ):
     result = (
         db.query(Result)
@@ -166,9 +166,9 @@ def delete_result(
     )
 
     if not result:
-        raise HTTPException(status_code=404, detail="Result not found")
+        raise HTTPException(status_code=404, detail="Rezultati nuk u gjet")
 
     db.delete(result)
     db.commit()
 
-    return {"message": "Result deleted successfully"}
+    return {"message": "Rezultati u fshi me sukses"}

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, Date
+from sqlalchemy import Column, Integer, String, Boolean, Date, DateTime
 from app.database import Base
 
 
@@ -11,4 +11,5 @@ class User(Base):
     role = Column(String(50), nullable=False, default="teacher")
     is_verified = Column(Boolean, default=False)
     verification_code = Column(String(10), nullable=True)
+    verification_code_expires_at = Column(DateTime(timezone=True), nullable=True)
     date_birth = Column(Date, nullable=True)

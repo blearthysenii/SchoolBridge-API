@@ -9,7 +9,7 @@ from app.models.result import Result
 from app.models.question import Question
 from app.models.concept import Concept
 from app.models.subject import Subject
-from app.utils.security import get_current_user
+from app.utils.security import require_teacher
 from app.services.analytics import get_test_analytics
 
 router = APIRouter(prefix="/analytics", tags=["Analytics"])
@@ -19,7 +19,7 @@ router = APIRouter(prefix="/analytics", tags=["Analytics"])
 def get_student_analytics(
     student_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_teacher),
 ):
     student = (
         db.query(Student)
@@ -32,7 +32,7 @@ def get_student_analytics(
     )
 
     if not student:
-        raise HTTPException(status_code=404, detail="Student not found")
+        raise HTTPException(status_code=404, detail="Nxenesi nuk u gjet")
 
     rows = (
         db.query(Result, Question, Concept, Subject)
@@ -106,6 +106,6 @@ def get_student_analytics(
 def get_test_analytics_endpoint(
     test_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_teacher),
 ):
     return get_test_analytics(test_id, db, current_user)

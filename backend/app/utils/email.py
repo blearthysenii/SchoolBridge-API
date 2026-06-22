@@ -15,16 +15,16 @@ conf = ConnectionConfig(
 
 async def send_verification_email(email: str, code: str):
     message = MessageSchema(
-        subject="Verify your SchoolBridge account",
+        subject="Verifikoni llogarinë tuaj në SchoolBridge",
         recipients=[email],
         body=f"""
-        <h2>SchoolBridge Verification</h2>
+        <h2>Verifikimi i SchoolBridge</h2>
 
-        <p>Your verification code is:</p>
+        <p>Kodi juaj i verifikimit është:</p>
 
         <h1>{code}</h1>
 
-        <p>Please enter this code in SchoolBridge.</p>
+        <p>Ju lutem vendosni këtë kod në SchoolBridge.</p>
         """,
         subtype="html",
     )

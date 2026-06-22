@@ -4,8 +4,11 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.user import User
 from app.models.classroom import Classroom
+from app.models.student import Student
+from app.models.subject import Subject
+from app.models.test import Test
 from app.schemas.classroom import ClassroomCreate, ClassroomResponse
-from app.utils.security import get_current_user
+from app.utils.security import require_teacher
 
 router = APIRouter(prefix="/classrooms", tags=["Classrooms"])
 
@@ -14,14 +17,8 @@ router = APIRouter(prefix="/classrooms", tags=["Classrooms"])
 def create_classroom(
     classroom_data: ClassroomCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_teacher),
 ):
-    if current_user.role != "teacher":
-        raise HTTPException(
-            status_code=403,
-            detail="Only teachers can create classrooms"
-        )
-
     if classroom_data.grade < 1 or classroom_data.grade > 5:
         raise HTTPException(
             status_code=400,
@@ -45,7 +42,7 @@ def create_classroom(
 @router.get("/", response_model=list[ClassroomResponse])
 def get_my_classrooms(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_teacher),
 ):
     return db.query(Classroom).filter(
         Classroom.teacher_id == current_user.id
@@ -56,7 +53,7 @@ def get_my_classrooms(
 def get_classroom(
     classroom_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_teacher),
 ):
     classroom = db.query(Classroom).filter(
         Classroom.id == classroom_id,
@@ -73,7 +70,7 @@ def get_classroom(
 def delete_classroom(
     classroom_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_teacher),
 ):
     classroom = db.query(Classroom).filter(
         Classroom.id == classroom_id,
@@ -82,6 +79,24 @@ def delete_classroom(
 
     if not classroom:
         raise HTTPException(status_code=404, detail="Classroom not found")
+
+    if db.query(Student).filter(Student.classroom_id == classroom_id).first():
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot delete classroom because it has students",
+        )
+
+    if db.query(Subject).filter(Subject.classroom_id == classroom_id).first():
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot delete classroom because it has subjects",
+        )
+
+    if db.query(Test).filter(Test.classroom_id == classroom_id).first():
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot delete classroom because it has tests",
+        )
 
     db.delete(classroom)
     db.commit()

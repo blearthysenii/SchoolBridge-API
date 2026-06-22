@@ -1,11 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from pydantic import BaseModel, EmailStr
-from datetime import date
+from pydantic import BaseModel, EmailStr, field_validator
+from datetime import date, datetime, timedelta, timezone
+from typing import Literal, Optional
 import random
-
-from google.oauth2 import id_token
-from google.auth.transport import requests
 
 from app.database import get_db
 from app.models.user import User
@@ -40,20 +38,34 @@ class ResetPasswordRequest(BaseModel):
     code: str
     new_password: str
 
+    @field_validator("new_password")
+    @classmethod
+    def password_min_length(cls, v: str) -> str:
+        if len(v) < 8:
+            raise ValueError("Fjalekalimi i ri duhet te kete te pakten 8 karaktere")
+        return v
+
+
+class GoogleUserInfo(BaseModel):
+    email: str
+    name: Optional[str] = None
+    email_verified: Optional[bool] = True
+
 
 class GoogleLoginRequest(BaseModel):
     credential: str
+    user_info: Optional[GoogleUserInfo] = None
 
 
 class GoogleCompleteRegisterRequest(BaseModel):
     full_name: str
     email: EmailStr
     date_birth: date | None = None
-    role: str
+    role: Literal["teacher"] = "teacher"
     password: str
 
 
-def generate_verification_code():
+def generate_verification_code() -> str:
     return str(random.randint(100000, 999999))
 
 
@@ -77,15 +89,17 @@ async def register_user(user_data: UserCreate, db: Session = Depends(get_db)):
     existing_user = db.query(User).filter(User.email == user_data.email).first()
 
     if existing_user and existing_user.is_verified:
-        raise HTTPException(status_code=400, detail="Email already registered")
+        raise HTTPException(status_code=400, detail="Ky email eshte tashmë i regjistruar")
 
     verification_code = generate_verification_code()
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
 
     if existing_user and not existing_user.is_verified:
         existing_user.full_name = user_data.full_name
         existing_user.password = hash_password(user_data.password)
         existing_user.role = user_data.role
         existing_user.verification_code = verification_code
+        existing_user.verification_code_expires_at = expires_at
 
         if hasattr(existing_user, "date_birth"):
             existing_user.date_birth = getattr(user_data, "date_birth", None)
@@ -96,7 +110,7 @@ async def register_user(user_data: UserCreate, db: Session = Depends(get_db)):
         await send_verification_email(existing_user.email, verification_code)
 
         return {
-            "message": "New verification code sent to your Gmail.",
+            "message": "Kodi i ri i verifikimit u dergua ne emailin tuaj.",
             "email": existing_user.email,
         }
 
@@ -107,6 +121,7 @@ async def register_user(user_data: UserCreate, db: Session = Depends(get_db)):
         role=user_data.role,
         is_verified=False,
         verification_code=verification_code,
+        verification_code_expires_at=expires_at,
     )
 
     if hasattr(new_user, "date_birth"):
@@ -119,7 +134,7 @@ async def register_user(user_data: UserCreate, db: Session = Depends(get_db)):
     await send_verification_email(new_user.email, verification_code)
 
     return {
-        "message": "Verification code sent to your Gmail.",
+        "message": "Kodi i verifikimit u dergua ne emailin tuaj.",
         "email": new_user.email,
     }
 
@@ -129,42 +144,55 @@ def verify_email(data: VerifyEmailRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == data.email).first()
 
     if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise HTTPException(status_code=404, detail="Perdoruesi nuk u gjet")
 
     if user.is_verified:
-        return {"message": "Email is already verified"}
+        return {"message": "Emaili eshte tashmë i verifikuar"}
 
     if user.verification_code != data.code:
-        raise HTTPException(status_code=400, detail="Invalid verification code")
+        raise HTTPException(status_code=400, detail="Kodi i verifikimit eshte i pasakte")
+
+    if (
+        user.verification_code_expires_at
+        and user.verification_code_expires_at < datetime.now(timezone.utc)
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Kodi i verifikimit ka skaduar. Ju lutem kerkoni nje kod te ri.",
+        )
 
     user.is_verified = True
     user.verification_code = None
+    user.verification_code_expires_at = None
 
     db.commit()
     db.refresh(user)
 
-    return {"message": "Email verified successfully"}
+    return {"message": "Emaili u verifikua me sukses"}
 
 
 @router.post("/resend-code")
-async def resend_code(data: ResendCodeRequest, db: Session = Depends(get_db)):
+async def resend_verification_code(
+    data: ResendCodeRequest,
+    db: Session = Depends(get_db),
+):
     user = db.query(User).filter(User.email == data.email).first()
 
     if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise HTTPException(status_code=404, detail="Perdoruesi nuk u gjet.")
 
     if user.is_verified:
-        raise HTTPException(status_code=400, detail="Email is already verified")
+        raise HTTPException(status_code=400, detail="Llogaria eshte tashmë e verifikuar.")
 
-    verification_code = generate_verification_code()
-    user.verification_code = verification_code
-
+    new_code = generate_verification_code()
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
+    user.verification_code = new_code
+    user.verification_code_expires_at = expires_at
     db.commit()
-    db.refresh(user)
 
-    await send_verification_email(user.email, verification_code)
+    await send_verification_email(user.email, new_code)
 
-    return {"message": "Verification code resent to your Gmail"}
+    return {"message": "Kodi i ri i verifikimit u dergua."}
 
 
 @router.post("/forgot-password")
@@ -173,18 +201,19 @@ async def forgot_password(data: ForgotPasswordRequest, db: Session = Depends(get
 
     if not user:
         raise HTTPException(
-            status_code=404, detail="User with this email does not exist"
+            status_code=404, detail="Nuk ekziston perdorues me kete email"
         )
 
     verification_code = generate_verification_code()
     user.verification_code = verification_code
+    user.verification_code_expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
 
     db.commit()
     db.refresh(user)
 
     await send_verification_email(user.email, verification_code)
 
-    return {"message": "Password reset code sent to your email."}
+    return {"message": "Kodi per rivendosjen e fjalekalimit u dergua ne emailin tuaj."}
 
 
 @router.post("/reset-password")
@@ -192,19 +221,29 @@ def reset_password(data: ResetPasswordRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == data.email).first()
 
     if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise HTTPException(status_code=404, detail="Perdoruesi nuk u gjet")
 
     if user.verification_code != data.code:
-        raise HTTPException(status_code=400, detail="Invalid reset code")
+        raise HTTPException(status_code=400, detail="Kodi i rivendosjes eshte i pasakte")
+
+    if (
+        user.verification_code_expires_at
+        and user.verification_code_expires_at < datetime.now(timezone.utc)
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Kodi i rivendosjes ka skaduar. Ju lutem kerkoni nje kod te ri.",
+        )
 
     user.password = hash_password(data.new_password)
     user.verification_code = None
+    user.verification_code_expires_at = None
     user.is_verified = True
 
     db.commit()
     db.refresh(user)
 
-    return {"message": "Password reset successfully."}
+    return {"message": "Fjalekalimi u rivendos me sukses."}
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -212,14 +251,14 @@ def login_user(user_data: UserLogin, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == user_data.email).first()
 
     if not user:
-        raise HTTPException(status_code=401, detail="Invalid email or password")
+        raise HTTPException(status_code=401, detail="Email ose fjalekalim i pasakte")
 
     if not verify_password(user_data.password, user.password):
-        raise HTTPException(status_code=401, detail="Invalid email or password")
+        raise HTTPException(status_code=401, detail="Email ose fjalekalim i pasakte")
 
     if not user.is_verified:
         raise HTTPException(
-            status_code=403, detail="Please verify your Gmail before logging in"
+            status_code=403, detail="Ju lutem verifikoni emailin tuaj para se te hyni"
         )
 
     token = create_access_token(
@@ -239,17 +278,37 @@ def login_user(user_data: UserLogin, db: Session = Depends(get_db)):
 @router.post("/google-login")
 def google_login(data: GoogleLoginRequest, db: Session = Depends(get_db)):
     try:
-        google_user = id_token.verify_oauth2_token(
-            data.credential,
-            requests.Request(),
-            settings.GOOGLE_CLIENT_ID,
-            clock_skew_in_seconds=10,
-        )
-        email = google_user.get("email")
-        full_name = google_user.get("name")
+        # Rruga e re: useGoogleLogin (implicit flow) dergon access_token + user_info
+        if data.user_info:
+            email = data.user_info.email
+            full_name = data.user_info.name
 
-        if not email:
-            raise HTTPException(status_code=400, detail="Google email not found")
+            if not email:
+                raise HTTPException(status_code=400, detail="Emaili i Google nuk u gjet")
+
+        # Rruga e vjeter: GoogleLogin komponenti dergon id_token si credential
+        else:
+            from google.oauth2 import id_token
+            from google.auth.transport import requests
+
+            google_user = id_token.verify_oauth2_token(
+                data.credential,
+                requests.Request(),
+                settings.GOOGLE_CLIENT_ID,
+                clock_skew_in_seconds=10,
+            )
+
+            if not google_user.get("email_verified"):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Emaili i llogarise Google nuk eshte i verifikuar",
+                )
+
+            email = google_user.get("email")
+            full_name = google_user.get("name")
+
+            if not email:
+                raise HTTPException(status_code=400, detail="Emaili i Google nuk u gjet")
 
         user = db.query(User).filter(User.email == email).first()
 
@@ -277,8 +336,8 @@ def google_login(data: GoogleLoginRequest, db: Session = Depends(get_db)):
     except HTTPException:
         raise
     except Exception as e:
-        print("GOOGLE TOKEN ERROR:", e)
-        raise HTTPException(status_code=400, detail="Invalid Google token")
+        print("GOOGLE LOGIN ERROR:", e)
+        raise HTTPException(status_code=400, detail="Hyrja me Google deshtoi. Provo perseri.")
 
 
 @router.post("/google-complete-register")
@@ -288,7 +347,7 @@ def google_complete_register(
     existing_user = db.query(User).filter(User.email == data.email).first()
 
     if existing_user:
-        raise HTTPException(status_code=400, detail="User already exists")
+        raise HTTPException(status_code=400, detail="Perdoruesi ekziston tashmë")
 
     new_user = User(
         full_name=data.full_name,

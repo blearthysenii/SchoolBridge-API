@@ -10,7 +10,7 @@ from app.models.concept import Concept
 from app.models.test import Test
 from app.models.question import Question
 from app.models.result import Result
-from app.utils.security import get_current_user
+from app.utils.security import require_teacher
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 
@@ -18,7 +18,7 @@ router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 @router.get("/stats")
 def get_dashboard_stats(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_teacher),
 ):
     classrooms = db.query(Classroom).filter(
         Classroom.teacher_id == current_user.id

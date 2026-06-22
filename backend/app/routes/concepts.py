@@ -2,30 +2,22 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-
 from app.models.user import User
 from app.models.classroom import Classroom
 from app.models.subject import Subject
 from app.models.concept import Concept
+from app.models.question import Question
+from app.schemas.concept import ConceptCreate, ConceptResponse
+from app.utils.security import require_teacher
 
-from app.schemas.concept import (
-    ConceptCreate,
-    ConceptResponse
-)
-
-from app.utils.security import get_current_user
-
-router = APIRouter(
-    prefix="/concepts",
-    tags=["Concepts"]
-)
+router = APIRouter(prefix="/concepts", tags=["Concepts"])
 
 
 @router.post("/", response_model=ConceptResponse)
 def create_concept(
     concept_data: ConceptCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_teacher),
 ):
     subject = (
         db.query(Subject)
@@ -38,9 +30,17 @@ def create_concept(
     )
 
     if not subject:
+        raise HTTPException(status_code=404, detail="Lenda nuk u gjet")
+
+    existing_concept = db.query(Concept).filter(
+        Concept.name == concept_data.name,
+        Concept.subject_id == concept_data.subject_id,
+    ).first()
+
+    if existing_concept:
         raise HTTPException(
-            status_code=404,
-            detail="Subject not found"
+            status_code=400,
+            detail="Nje koncept me kete emer ekziston tashmë ne kete lende",
         )
 
     new_concept = Concept(
@@ -59,7 +59,7 @@ def create_concept(
 def get_concepts_by_subject(
     subject_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_teacher),
 ):
     subject = (
         db.query(Subject)
@@ -72,20 +72,16 @@ def get_concepts_by_subject(
     )
 
     if not subject:
-        raise HTTPException(
-            status_code=404,
-            detail="Subject not found"
-        )
+        raise HTTPException(status_code=404, detail="Lenda nuk u gjet")
 
-    return db.query(Concept).filter(
-        Concept.subject_id == subject_id
-    ).all()
+    return db.query(Concept).filter(Concept.subject_id == subject_id).all()
+
 
 @router.delete("/{concept_id}")
 def delete_concept(
     concept_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_teacher),
 ):
     concept = (
         db.query(Concept)
@@ -99,12 +95,15 @@ def delete_concept(
     )
 
     if not concept:
+        raise HTTPException(status_code=404, detail="Koncepti nuk u gjet")
+
+    if db.query(Question).filter(Question.concept_id == concept.id).first():
         raise HTTPException(
-            status_code=404,
-            detail="Concept not found"
+            status_code=400,
+            detail="Koncepti nuk mund te fshihet sepse ka pyetje",
         )
 
     db.delete(concept)
     db.commit()
 
-    return {"message": "Concept deleted successfully"}
+    return {"message": "Koncepti u fshi me sukses"}

@@ -9,7 +9,7 @@ from app.models.result import Result
 from app.models.question import Question
 from app.models.concept import Concept
 from app.models.subject import Subject
-from app.utils.security import get_current_user
+from app.utils.security import require_teacher
 
 router = APIRouter(prefix="/analytics/classroom", tags=["Classroom Analytics"])
 
@@ -18,7 +18,7 @@ router = APIRouter(prefix="/analytics/classroom", tags=["Classroom Analytics"])
 def get_classroom_analytics(
     classroom_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_teacher),
 ):
     classroom = (
         db.query(Classroom)
@@ -30,7 +30,7 @@ def get_classroom_analytics(
     )
 
     if not classroom:
-        raise HTTPException(status_code=404, detail="Classroom not found")
+        raise HTTPException(status_code=404, detail="Klasa nuk u gjet")
 
     students = db.query(Student).filter(
         Student.classroom_id == classroom_id
