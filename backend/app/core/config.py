@@ -7,18 +7,16 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
 
-    MAIL_USERNAME: str
-    MAIL_PASSWORD: str
-    MAIL_FROM: str
-    MAIL_PORT: int
-    MAIL_SERVER: str
-
     GOOGLE_CLIENT_ID: str
+
+    RESEND_API_KEY: str | None = None
+    RESEND_FROM_EMAIL: str | None = None
 
     CORS_ORIGINS: str = "http://localhost:5173"
 
     model_config = SettingsConfigDict(
-        env_file=".env"
+        env_file=".env",
+        extra="ignore"
     )
 
 
