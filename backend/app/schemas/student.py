@@ -9,11 +9,18 @@ class StudentCreate(BaseModel):
     classroom_id: int
 
 
+class StudentUpdate(BaseModel):
+    full_name: str | None = None
+    personal_number: str | None = None
+    date_birth: date | None = None
+
+
 class StudentResponse(BaseModel):
     id: int
     full_name: str
     personal_number: str
     date_birth: date | None = None
+    is_active: bool
     classroom_id: int
     created_at: datetime
 
