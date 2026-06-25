@@ -12,7 +12,8 @@ class QuestionOption(Base):
     question_id = Column(
         Integer,
         ForeignKey("questions.id"),
-        nullable=False
+        nullable=False,
+        index=True,
     )
 
     option_text = Column(String(255), nullable=False)

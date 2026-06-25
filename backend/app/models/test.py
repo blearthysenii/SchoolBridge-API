@@ -11,10 +11,10 @@ class Test(Base):
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String(150), nullable=False)
 
-    status = Column(String(30), nullable=False, default="draft")
+    status = Column(String(30), nullable=False, default="draft", index=True)
 
-    classroom_id = Column(Integer, ForeignKey("classrooms.id"), nullable=False)
-    subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False)
+    classroom_id = Column(Integer, ForeignKey("classrooms.id"), nullable=False, index=True)
+    subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False, index=True)
 
     created_at = Column(
         DateTime,
