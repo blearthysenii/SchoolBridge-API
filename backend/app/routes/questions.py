@@ -13,7 +13,8 @@ from app.models.student import Student
 from app.models.result import Result
 from app.models.question_option import QuestionOption
 
-from app.schemas.question import QuestionCreate, QuestionResponse
+from app.schemas.question import QuestionCreate, QuestionResponse, QuestionWithContextResponse
+from app.schemas.common import MessageResponse
 from app.utils.security import require_teacher
 
 router = APIRouter(
@@ -22,34 +23,7 @@ router = APIRouter(
 )
 
 
-@router.post("/", response_model=QuestionResponse)
-def create_question(
-    question_data: QuestionCreate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_teacher),
-):
-    test = (
-        db.query(Test)
-        .join(Classroom)
-        .filter(
-            Test.id == question_data.test_id,
-            Classroom.teacher_id == current_user.id,
-        )
-        .first()
-    )
-
-    if not test:
-        raise HTTPException(status_code=404, detail="Testi nuk u gjet")
-
-    concept = (
-        db.query(Concept)
-        .filter(Concept.id == question_data.concept_id)
-        .first()
-    )
-
-    if not concept:
-        raise HTTPException(status_code=404, detail="Koncepti nuk u gjet")
-
+def validate_question_payload(question_data: QuestionCreate) -> None:
     if question_data.points < 1:
         raise HTTPException(
             status_code=400,
@@ -96,6 +70,37 @@ def create_question(
                 status_code=400,
                 detail="Duhet te zgjedhet saktesisht nje pergjigje e sakte"
             )
+
+
+@router.post("/", response_model=QuestionResponse, status_code=201)
+def create_question(
+    question_data: QuestionCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_teacher),
+):
+    test = (
+        db.query(Test)
+        .join(Classroom)
+        .filter(
+            Test.id == question_data.test_id,
+            Classroom.teacher_id == current_user.id,
+        )
+        .first()
+    )
+
+    if not test:
+        raise HTTPException(status_code=404, detail="Testi nuk u gjet")
+
+    concept = (
+        db.query(Concept)
+        .filter(Concept.id == question_data.concept_id)
+        .first()
+    )
+
+    if not concept:
+        raise HTTPException(status_code=404, detail="Koncepti nuk u gjet")
+
+    validate_question_payload(question_data)
 
     try:
         new_question = Question(
@@ -155,7 +160,7 @@ def get_questions_by_test(
     ).all()
 
 
-@router.get("/student/{student_id}")
+@router.get("/student/{student_id}", response_model=list[QuestionWithContextResponse])
 def get_questions_by_student(
     student_id: int,
     db: Session = Depends(get_db),
@@ -228,49 +233,7 @@ def update_question(
     if not concept:
         raise HTTPException(status_code=404, detail="Koncepti nuk u gjet")
 
-    if question_data.points < 1:
-        raise HTTPException(status_code=400, detail="Piket duhet te jene se paku 1")
-
-    if question_data.question_type == "multiple_choice":
-        if len(question_data.options) < 2:
-            raise HTTPException(
-                status_code=400,
-                detail="Pyetja me opsione duhet te kete te pakten dy opsione"
-            )
-
-        correct_options = [
-            option for option in question_data.options if option.is_correct
-        ]
-
-        if len(correct_options) != 1:
-            raise HTTPException(
-                status_code=400,
-                detail="Duhet te zgjedhet saktesisht nje pergjigje e sakte"
-            )
-
-    if question_data.question_type in ["short_answer", "essay"]:
-        if len(question_data.options) > 0:
-            raise HTTPException(
-                status_code=400,
-                detail="Ky lloj pyetje nuk duhet te kete opsione"
-            )
-
-    if question_data.question_type == "true_false":
-        if len(question_data.options) != 2:
-            raise HTTPException(
-                status_code=400,
-                detail="Pyetja e vertete/e gabuar duhet te kete saktesisht dy opsione"
-            )
-
-        correct_options = [
-            option for option in question_data.options if option.is_correct
-        ]
-
-        if len(correct_options) != 1:
-            raise HTTPException(
-                status_code=400,
-                detail="Duhet te zgjedhet saktesisht nje pergjigje e sakte"
-            )
+    validate_question_payload(question_data)
 
     try:
         question.question_text = question_data.question_text
@@ -305,7 +268,7 @@ def update_question(
         )
 
 
-@router.delete("/{question_id}")
+@router.delete("/{question_id}", response_model=MessageResponse)
 def delete_question(
     question_id: int,
     db: Session = Depends(get_db),

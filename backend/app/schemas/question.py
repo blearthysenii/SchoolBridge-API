@@ -55,3 +55,16 @@ class QuestionResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class QuestionWithContextResponse(BaseModel):
+    id: int
+    question_text: str
+    test_id: int
+    concept_id: int
+    concept_name: str
+    subject_id: int
+    subject_name: str
+    question_type: str
+    layout_position: str
+    points: int
