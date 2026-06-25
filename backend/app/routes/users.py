@@ -7,7 +7,15 @@ import random
 
 from app.database import get_db
 from app.models.user import User
-from app.schemas.user import UserCreate, UserResponse, UserLogin, TokenResponse
+from app.schemas.user import (
+    UserCreate,
+    UserResponse,
+    UserLogin,
+    TokenResponse,
+    CheckEmailResponse,
+    RegisterResponse,
+    GoogleLoginResponse,
+)
 from app.utils.security import (
     hash_password,
     verify_password,
@@ -16,6 +24,7 @@ from app.utils.security import (
 )
 from app.utils.email import send_verification_email
 from app.core.config import settings
+from app.schemas.common import MessageResponse
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -64,17 +73,24 @@ class GoogleCompleteRegisterRequest(BaseModel):
     role: Literal["teacher"] = "teacher"
     password: str
 
+    @field_validator("password")
+    @classmethod
+    def password_min_length(cls, v: str) -> str:
+        if len(v) < 8:
+            raise ValueError("Fjalekalimi duhet te kete te pakten 8 karaktere")
+        return v
+
 
 def generate_verification_code() -> str:
     return str(random.randint(100000, 999999))
 
 
-@router.get("/")
+@router.get("/", response_model=MessageResponse)
 def get_users():
     return {"message": "Users route is working"}
 
 
-@router.get("/check-email")
+@router.get("/check-email", response_model=CheckEmailResponse)
 def check_email(email: EmailStr = Query(...), db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == email).first()
 
@@ -84,8 +100,19 @@ def check_email(email: EmailStr = Query(...), db: Session = Depends(get_db)):
     }
 
 
-@router.post("/register")
+@router.post("/register", response_model=RegisterResponse)
 async def register_user(user_data: UserCreate, db: Session = Depends(get_db)):
+    # Janitorial cleanup: there is no background scheduler in this deployment, so
+    # stale unverified accounts (verification window expired by more than a day,
+    # never retried) are purged opportunistically on each new registration to
+    # keep the users table from growing unbounded.
+    stale_cutoff = datetime.now(timezone.utc) - timedelta(days=1)
+    db.query(User).filter(
+        User.is_verified == False,
+        User.verification_code_expires_at < stale_cutoff,
+    ).delete(synchronize_session=False)
+    db.commit()
+
     existing_user = db.query(User).filter(User.email == user_data.email).first()
 
     if existing_user and existing_user.is_verified:
@@ -139,7 +166,7 @@ async def register_user(user_data: UserCreate, db: Session = Depends(get_db)):
     }
 
 
-@router.post("/verify-email")
+@router.post("/verify-email", response_model=MessageResponse)
 def verify_email(data: VerifyEmailRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == data.email).first()
 
@@ -171,7 +198,7 @@ def verify_email(data: VerifyEmailRequest, db: Session = Depends(get_db)):
     return {"message": "Emaili u verifikua me sukses"}
 
 
-@router.post("/resend-code")
+@router.post("/resend-code", response_model=MessageResponse)
 async def resend_verification_code(
     data: ResendCodeRequest,
     db: Session = Depends(get_db),
@@ -195,7 +222,7 @@ async def resend_verification_code(
     return {"message": "Kodi i ri i verifikimit u dergua."}
 
 
-@router.post("/forgot-password")
+@router.post("/forgot-password", response_model=MessageResponse)
 async def forgot_password(data: ForgotPasswordRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == data.email).first()
 
@@ -216,7 +243,7 @@ async def forgot_password(data: ForgotPasswordRequest, db: Session = Depends(get
     return {"message": "Kodi per rivendosjen e fjalekalimit u dergua ne emailin tuaj."}
 
 
-@router.post("/reset-password")
+@router.post("/reset-password", response_model=MessageResponse)
 def reset_password(data: ResetPasswordRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == data.email).first()
 
@@ -275,7 +302,7 @@ def login_user(user_data: UserLogin, db: Session = Depends(get_db)):
     }
 
 
-@router.post("/google-login")
+@router.post("/google-login", response_model=GoogleLoginResponse)
 def google_login(data: GoogleLoginRequest, db: Session = Depends(get_db)):
     try:
         # Rruga e re: useGoogleLogin (implicit flow) dergon access_token + user_info
@@ -340,7 +367,7 @@ def google_login(data: GoogleLoginRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail="Hyrja me Google deshtoi. Provo perseri.")
 
 
-@router.post("/google-complete-register")
+@router.post("/google-complete-register", response_model=TokenResponse)
 def google_complete_register(
     data: GoogleCompleteRegisterRequest, db: Session = Depends(get_db)
 ):

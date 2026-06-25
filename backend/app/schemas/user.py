@@ -46,3 +46,21 @@ class VerifyEmailRequest(BaseModel):
 
 class ResendCodeSchema(BaseModel):
     email: EmailStr
+
+
+class CheckEmailResponse(BaseModel):
+    exists: bool
+    is_verified: bool
+
+
+class RegisterResponse(BaseModel):
+    message: str
+    email: EmailStr
+
+
+class GoogleLoginResponse(BaseModel):
+    status: str
+    access_token: str | None = None
+    token_type: str | None = None
+    email: EmailStr | None = None
+    full_name: str | None = None
