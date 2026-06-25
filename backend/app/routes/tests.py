@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -6,10 +6,10 @@ from app.models.user import User
 from app.models.classroom import Classroom
 from app.models.subject import Subject
 from app.models.test import Test
-from app.schemas.test import TestCreate, TestResponse
+from app.schemas.test import TestCreate, TestResponse, TestUpdateStatus
+from app.schemas.common import MessageResponse
 from app.utils.security import require_teacher
 from app.models.question import Question
-from app.schemas.test import TestCreate, TestResponse, TestUpdateStatus
 from fastapi.responses import FileResponse
 
 from reportlab.platypus import (
@@ -24,11 +24,12 @@ import tempfile
 import os
 
 from app.models.question_option import QuestionOption
+from app.models.result import Result
 
 router = APIRouter(prefix="/tests", tags=["Tests"])
 
 
-@router.post("/", response_model=TestResponse)
+@router.post("/", response_model=TestResponse, status_code=201)
 def create_test(
     test_data: TestCreate,
     db: Session = Depends(get_db),
@@ -69,10 +70,22 @@ def get_my_tests(
     current_user: User = Depends(require_teacher),
 ):
     tests = db.query(Test).join(Classroom).filter(
-        Classroom.teacher_id == current_user.id
+        Classroom.teacher_id == current_user.id,
+        Test.status != "archived",
     ).all()
 
     return tests
+
+
+@router.get("/archived", response_model=list[TestResponse])
+def get_my_archived_tests(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_teacher),
+):
+    return db.query(Test).join(Classroom).filter(
+        Classroom.teacher_id == current_user.id,
+        Test.status == "archived",
+    ).all()
 
 
 @router.get("/classroom/{classroom_id}", response_model=list[TestResponse])
@@ -89,7 +102,10 @@ def get_tests_by_classroom(
     if not classroom:
         raise HTTPException(status_code=404, detail="Klasa nuk u gjet")
 
-    return db.query(Test).filter(Test.classroom_id == classroom_id).all()
+    return db.query(Test).filter(
+        Test.classroom_id == classroom_id,
+        Test.status != "archived",
+    ).all()
 
 
 @router.get("/subject/{subject_id}", response_model=list[TestResponse])
@@ -106,7 +122,10 @@ def get_tests_by_subject(
     if not subject:
         raise HTTPException(status_code=404, detail="Lenda nuk u gjet")
 
-    return db.query(Test).filter(Test.subject_id == subject_id).all()
+    return db.query(Test).filter(
+        Test.subject_id == subject_id,
+        Test.status != "archived",
+    ).all()
 
 
 @router.get("/{test_id}", response_model=TestResponse)
@@ -163,6 +182,7 @@ def update_test_status(
 @router.get("/{test_id}/pdf")
 def download_test_pdf(
     test_id: int,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_teacher),
 ):
@@ -185,8 +205,19 @@ def download_test_pdf(
     questions = (
         db.query(Question)
         .filter(Question.test_id == test.id)
+        .order_by(Question.id)
         .all()
     )
+
+    options_by_question: dict[int, list[QuestionOption]] = {}
+    if questions:
+        all_options = (
+            db.query(QuestionOption)
+            .filter(QuestionOption.question_id.in_([q.id for q in questions]))
+            .all()
+        )
+        for option in all_options:
+            options_by_question.setdefault(option.question_id, []).append(option)
 
     temp_file = tempfile.NamedTemporaryFile(
         delete=False,
@@ -233,13 +264,7 @@ def download_test_pdf(
             )
         )
 
-        options = (
-            db.query(QuestionOption)
-            .filter(
-                QuestionOption.question_id == question.id
-            )
-            .all()
-        )
+        options = options_by_question.get(question.id, [])
 
         if options:
 
@@ -274,6 +299,8 @@ def download_test_pdf(
 
     doc.build(content)
 
+    background_tasks.add_task(os.remove, temp_file.name)
+
     return FileResponse(
         temp_file.name,
         media_type="application/pdf",
@@ -283,7 +310,7 @@ def download_test_pdf(
 
 
 
-@router.delete("/{test_id}")
+@router.delete("/{test_id}", response_model=MessageResponse)
 def delete_test(
     test_id: int,
     db: Session = Depends(get_db),
@@ -296,6 +323,18 @@ def delete_test(
 
     if not test:
         raise HTTPException(status_code=404, detail="Testi nuk u gjet")
+
+    has_results = (
+        db.query(Result)
+        .join(Question, Result.question_id == Question.id)
+        .filter(Question.test_id == test.id)
+        .first()
+    )
+
+    if has_results:
+        test.status = "archived"
+        db.commit()
+        return {"message": "Testi ka rezultate te lidhura, u arkivua (jo i fshire)"}
 
     has_questions = db.query(Question).filter(Question.test_id == test.id).first()
 
