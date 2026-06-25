@@ -11,11 +11,12 @@ from app.models.concept import Concept
 from app.models.subject import Subject
 from app.utils.security import require_teacher
 from app.services.analytics import get_test_analytics
+from app.schemas.analytics import StudentAnalyticsResponse, TestAnalyticsResponse
 
 router = APIRouter(prefix="/analytics", tags=["Analytics"])
 
 
-@router.get("/student/{student_id}")
+@router.get("/student/{student_id}", response_model=StudentAnalyticsResponse)
 def get_student_analytics(
     student_id: int,
     db: Session = Depends(get_db),
@@ -102,7 +103,7 @@ def get_student_analytics(
     }
 
 
-@router.get("/test/{test_id}")
+@router.get("/test/{test_id}", response_model=TestAnalyticsResponse)
 def get_test_analytics_endpoint(
     test_id: int,
     db: Session = Depends(get_db),

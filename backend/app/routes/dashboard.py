@@ -11,22 +11,25 @@ from app.models.test import Test
 from app.models.question import Question
 from app.models.result import Result
 from app.utils.security import require_teacher
+from app.schemas.dashboard import DashboardStatsResponse
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 
 
-@router.get("/stats")
+@router.get("/stats", response_model=DashboardStatsResponse)
 def get_dashboard_stats(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_teacher),
 ):
-    classrooms = db.query(Classroom).filter(
+    classroom_ids_subquery = db.query(Classroom.id).filter(
         Classroom.teacher_id == current_user.id
-    ).all()
+    ).subquery()
 
-    classroom_ids = [classroom.id for classroom in classrooms]
+    classrooms_count = db.query(Classroom).filter(
+        Classroom.teacher_id == current_user.id
+    ).count()
 
-    if not classroom_ids:
+    if classrooms_count == 0:
         return {
             "classrooms": 0,
             "students": 0,
@@ -37,59 +40,44 @@ def get_dashboard_stats(
             "results": 0,
         }
 
+    subject_ids_subquery = db.query(Subject.id).filter(
+        Subject.classroom_id.in_(classroom_ids_subquery)
+    ).subquery()
+
+    test_ids_subquery = db.query(Test.id).filter(
+        Test.classroom_id.in_(classroom_ids_subquery)
+    ).subquery()
+
+    student_ids_subquery = db.query(Student.id).filter(
+        Student.classroom_id.in_(classroom_ids_subquery)
+    ).subquery()
+
     students_count = db.query(Student).filter(
-        Student.classroom_id.in_(classroom_ids)
+        Student.classroom_id.in_(classroom_ids_subquery)
     ).count()
 
     subjects_count = db.query(Subject).filter(
-        Subject.classroom_id.in_(classroom_ids)
+        Subject.classroom_id.in_(classroom_ids_subquery)
     ).count()
 
-    subject_ids = [
-        subject.id
-        for subject in db.query(Subject).filter(
-            Subject.classroom_id.in_(classroom_ids)
-        ).all()
-    ]
-
-    concepts_count = 0
-    if subject_ids:
-        concepts_count = db.query(Concept).filter(
-            Concept.subject_id.in_(subject_ids)
-        ).count()
+    concepts_count = db.query(Concept).filter(
+        Concept.subject_id.in_(subject_ids_subquery)
+    ).count()
 
     tests_count = db.query(Test).filter(
-        Test.classroom_id.in_(classroom_ids)
+        Test.classroom_id.in_(classroom_ids_subquery)
     ).count()
 
-    test_ids = [
-        test.id
-        for test in db.query(Test).filter(
-            Test.classroom_id.in_(classroom_ids)
-        ).all()
-    ]
+    questions_count = db.query(Question).filter(
+        Question.test_id.in_(test_ids_subquery)
+    ).count()
 
-    questions_count = 0
-    if test_ids:
-        questions_count = db.query(Question).filter(
-            Question.test_id.in_(test_ids)
-        ).count()
-
-    student_ids = [
-        student.id
-        for student in db.query(Student).filter(
-            Student.classroom_id.in_(classroom_ids)
-        ).all()
-    ]
-
-    results_count = 0
-    if student_ids:
-        results_count = db.query(Result).filter(
-            Result.student_id.in_(student_ids)
-        ).count()
+    results_count = db.query(Result).filter(
+        Result.student_id.in_(student_ids_subquery)
+    ).count()
 
     return {
-        "classrooms": len(classrooms),
+        "classrooms": classrooms_count,
         "students": students_count,
         "subjects": subjects_count,
         "concepts": concepts_count,

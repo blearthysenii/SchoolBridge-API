@@ -10,11 +10,12 @@ from app.models.question import Question
 from app.models.concept import Concept
 from app.models.subject import Subject
 from app.utils.security import require_teacher
+from app.schemas.analytics import ClassroomAnalyticsResponse
 
 router = APIRouter(prefix="/analytics/classroom", tags=["Classroom Analytics"])
 
 
-@router.get("/{classroom_id}")
+@router.get("/{classroom_id}", response_model=ClassroomAnalyticsResponse)
 def get_classroom_analytics(
     classroom_id: int,
     db: Session = Depends(get_db),
