@@ -7,9 +7,14 @@ class ConceptCreate(BaseModel):
     subject_id: int
 
 
+class ConceptUpdate(BaseModel):
+    name: str
+
+
 class ConceptResponse(BaseModel):
     id: int
     name: str
+    is_active: bool
     subject_id: int
     created_at: datetime
 
