@@ -4,15 +4,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.database import Base, engine
 
-from app.models.user import User
-from app.models.classroom import Classroom
-from app.models.student import Student
-from app.models.subject import Subject
-from app.models.concept import Concept
-from app.models.test import Test
-from app.models.question import Question
-from app.models.result import Result
-from app.models.question_option import QuestionOption
+# Imported so they register on Base.metadata before create_all() / Alembic autogenerate run below.
+from app.models.user import User  # noqa: F401
+from app.models.classroom import Classroom  # noqa: F401
+from app.models.student import Student  # noqa: F401
+from app.models.subject import Subject  # noqa: F401
+from app.models.concept import Concept  # noqa: F401
+from app.models.test import Test  # noqa: F401
+from app.models.question import Question  # noqa: F401
+from app.models.result import Result  # noqa: F401
+from app.models.question_option import QuestionOption  # noqa: F401
 
 from app.routes.users import router as users_router
 from app.routes.classrooms import router as classrooms_router
