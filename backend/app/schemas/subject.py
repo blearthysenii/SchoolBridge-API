@@ -7,9 +7,14 @@ class SubjectCreate(BaseModel):
     classroom_id: int
 
 
+class SubjectUpdate(BaseModel):
+    name: str
+
+
 class SubjectResponse(BaseModel):
     id: int
     name: str
+    is_active: bool
     classroom_id: int
     created_at: datetime
 
