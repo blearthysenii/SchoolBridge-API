@@ -8,12 +8,13 @@ from app.models.student import Student
 from app.models.subject import Subject
 from app.models.test import Test
 from app.schemas.classroom import ClassroomCreate, ClassroomResponse
+from app.schemas.common import MessageResponse
 from app.utils.security import require_teacher
 
 router = APIRouter(prefix="/classrooms", tags=["Classrooms"])
 
 
-@router.post("/", response_model=ClassroomResponse)
+@router.post("/", response_model=ClassroomResponse, status_code=201)
 def create_classroom(
     classroom_data: ClassroomCreate,
     db: Session = Depends(get_db),
@@ -66,7 +67,7 @@ def get_classroom(
     return classroom
 
 
-@router.delete("/{classroom_id}")
+@router.delete("/{classroom_id}", response_model=MessageResponse)
 def delete_classroom(
     classroom_id: int,
     db: Session = Depends(get_db),

@@ -8,7 +8,14 @@ from app.models.student import Student
 from app.models.test import Test
 from app.models.question import Question
 from app.models.result import Result
-from app.schemas.result import ResultCreate, ResultResponse, BatchResultCreate, BatchResultResponse
+from app.schemas.result import (
+    ResultCreate,
+    ResultResponse,
+    ResultWithContextResponse,
+    BatchResultCreate,
+    BatchResultResponse,
+)
+from app.schemas.common import MessageResponse
 from app.services.results import submit_batch_results
 from app.utils.security import require_teacher
 from app.models.concept import Concept
@@ -17,7 +24,7 @@ from app.models.subject import Subject
 router = APIRouter(prefix="/results", tags=["Results"])
 
 
-@router.post("/", response_model=ResultResponse)
+@router.post("/", response_model=ResultResponse, status_code=201)
 def create_result(
     result_data: ResultCreate,
     db: Session = Depends(get_db),
@@ -78,7 +85,7 @@ def create_result(
     return new_result
 
 
-@router.post("/batch", response_model=BatchResultResponse)
+@router.post("/batch", response_model=BatchResultResponse, status_code=201)
 def create_batch_results(
     batch_data: BatchResultCreate,
     db: Session = Depends(get_db),
@@ -103,7 +110,7 @@ def get_my_results(
     return results
 
 
-@router.get("/student/{student_id}")
+@router.get("/student/{student_id}", response_model=list[ResultWithContextResponse])
 def get_results_by_student(
     student_id: int,
     db: Session = Depends(get_db),
@@ -148,7 +155,7 @@ def get_results_by_student(
     ]
 
 
-@router.delete("/{result_id}")
+@router.delete("/{result_id}", response_model=MessageResponse)
 def delete_result(
     result_id: int,
     db: Session = Depends(get_db),
