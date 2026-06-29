@@ -22,11 +22,13 @@ def get_dashboard_stats(
     current_user: User = Depends(require_teacher),
 ):
     classroom_ids_subquery = db.query(Classroom.id).filter(
-        Classroom.teacher_id == current_user.id
+        Classroom.teacher_id == current_user.id,
+        Classroom.is_active == True,
     ).subquery()
 
     classrooms_count = db.query(Classroom).filter(
-        Classroom.teacher_id == current_user.id
+        Classroom.teacher_id == current_user.id,
+        Classroom.is_active == True,
     ).count()
 
     if classrooms_count == 0:

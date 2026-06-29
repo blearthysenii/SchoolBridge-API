@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, CheckConstraint
+from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, CheckConstraint, Boolean
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
 
@@ -15,6 +15,7 @@ class Classroom(Base):
     name = Column(String(100), nullable=False)
     grade = Column(Integer, nullable=False)
     description = Column(String(255), nullable=True)
+    is_active = Column(Boolean, nullable=False, default=True, server_default="true", index=True)
 
     teacher_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
 

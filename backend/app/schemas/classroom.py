@@ -13,6 +13,7 @@ class ClassroomResponse(BaseModel):
     name: str
     grade: int
     description: str | None = None
+    is_active: bool
     teacher_id: int
     created_at: datetime
 

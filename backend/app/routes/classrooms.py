@@ -4,9 +4,6 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.user import User
 from app.models.classroom import Classroom
-from app.models.student import Student
-from app.models.subject import Subject
-from app.models.test import Test
 from app.schemas.classroom import ClassroomCreate, ClassroomResponse
 from app.schemas.common import MessageResponse
 from app.utils.security import require_teacher
@@ -42,11 +39,13 @@ def create_classroom(
 
 @router.get("/", response_model=list[ClassroomResponse])
 def get_my_classrooms(
+    active: bool = True,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_teacher),
 ):
     return db.query(Classroom).filter(
-        Classroom.teacher_id == current_user.id
+        Classroom.teacher_id == current_user.id,
+        Classroom.is_active == active,
     ).all()
 
 
@@ -67,6 +66,50 @@ def get_classroom(
     return classroom
 
 
+@router.patch("/{classroom_id}/deactivate", response_model=ClassroomResponse)
+def deactivate_classroom(
+    classroom_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_teacher),
+):
+    classroom = db.query(Classroom).filter(
+        Classroom.id == classroom_id,
+        Classroom.teacher_id == current_user.id
+    ).first()
+
+    if not classroom:
+        raise HTTPException(status_code=404, detail="Classroom not found")
+
+    classroom.is_active = False
+
+    db.commit()
+    db.refresh(classroom)
+
+    return classroom
+
+
+@router.patch("/{classroom_id}/activate", response_model=ClassroomResponse)
+def activate_classroom(
+    classroom_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_teacher),
+):
+    classroom = db.query(Classroom).filter(
+        Classroom.id == classroom_id,
+        Classroom.teacher_id == current_user.id
+    ).first()
+
+    if not classroom:
+        raise HTTPException(status_code=404, detail="Classroom not found")
+
+    classroom.is_active = True
+
+    db.commit()
+    db.refresh(classroom)
+
+    return classroom
+
+
 @router.delete("/{classroom_id}", response_model=MessageResponse)
 def delete_classroom(
     classroom_id: int,
@@ -81,25 +124,7 @@ def delete_classroom(
     if not classroom:
         raise HTTPException(status_code=404, detail="Classroom not found")
 
-    if db.query(Student).filter(Student.classroom_id == classroom_id).first():
-        raise HTTPException(
-            status_code=400,
-            detail="Cannot delete classroom because it has students",
-        )
-
-    if db.query(Subject).filter(Subject.classroom_id == classroom_id).first():
-        raise HTTPException(
-            status_code=400,
-            detail="Cannot delete classroom because it has subjects",
-        )
-
-    if db.query(Test).filter(Test.classroom_id == classroom_id).first():
-        raise HTTPException(
-            status_code=400,
-            detail="Cannot delete classroom because it has tests",
-        )
-
-    db.delete(classroom)
+    classroom.is_active = False
     db.commit()
 
-    return {"message": "Classroom deleted successfully"}
+    return {"message": "Classroom deactivated successfully"}
