@@ -59,7 +59,7 @@ app.include_router(dashboard_router)
 
 @app.get("/")
 def home():
-    return {"message": "SchoolBridge API is running"}
+    return {"message": "API e SchoolBridge po funksionon"}
 
 
 @app.api_route("/health", methods=["GET", "HEAD"])

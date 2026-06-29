@@ -26,7 +26,7 @@ from app.utils.email import send_verification_email
 from app.core.config import settings
 from app.schemas.common import MessageResponse
 
-router = APIRouter(prefix="/users", tags=["Users"])
+router = APIRouter(prefix="/users", tags=["Përdoruesit"])
 
 
 class VerifyEmailRequest(BaseModel):
@@ -87,7 +87,7 @@ def generate_verification_code() -> str:
 
 @router.get("/", response_model=MessageResponse)
 def get_users():
-    return {"message": "Users route is working"}
+    return {"message": "Rruga e përdoruesve po funksionon"}
 
 
 @router.get("/check-email", response_model=CheckEmailResponse)

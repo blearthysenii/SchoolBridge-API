@@ -11,7 +11,7 @@ from app.schemas.concept import ConceptCreate, ConceptUpdate, ConceptResponse
 from app.schemas.common import MessageResponse
 from app.utils.security import require_teacher
 
-router = APIRouter(prefix="/concepts", tags=["Concepts"])
+router = APIRouter(prefix="/concepts", tags=["Konceptet"])
 
 
 @router.post("/", response_model=ConceptResponse, status_code=201)

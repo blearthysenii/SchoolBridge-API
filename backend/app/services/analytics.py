@@ -22,7 +22,7 @@ def get_test_analytics(test_id: int, db: Session, current_user: User) -> dict:
         .first()
     )
     if not test:
-        raise HTTPException(status_code=404, detail="Test not found")
+        raise HTTPException(status_code=404, detail="Testi nuk u gjet")
 
     classroom = db.query(Classroom).filter(Classroom.id == test.classroom_id).first()
     subject = db.query(Subject).filter(Subject.id == test.subject_id).first()

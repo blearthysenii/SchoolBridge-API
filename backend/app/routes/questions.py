@@ -19,7 +19,7 @@ from app.utils.security import require_teacher
 
 router = APIRouter(
     prefix="/questions",
-    tags=["Questions"]
+    tags=["Pyetjet"]
 )
 
 

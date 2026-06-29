@@ -25,7 +25,7 @@ def submit_batch_results(
         .first()
     )
     if not student:
-        raise HTTPException(status_code=404, detail="Student not found")
+        raise HTTPException(status_code=404, detail="Nxënësi nuk u gjet")
 
     test = (
         db.query(Test)
@@ -37,17 +37,17 @@ def submit_batch_results(
         .first()
     )
     if not test:
-        raise HTTPException(status_code=404, detail="Test not found")
+        raise HTTPException(status_code=404, detail="Testi nuk u gjet")
 
-    # Guard against duplicates within the submission itself
+    # Mbrojtje ndaj pyetjeve të përsëritura brenda të njëjtit dorëzim
     submitted_question_ids = [a.question_id for a in batch_data.answers]
     if len(submitted_question_ids) != len(set(submitted_question_ids)):
         raise HTTPException(
             status_code=400,
-            detail="Duplicate question IDs in submission",
+            detail="Ka pyetje të përsëritura në dorëzim",
         )
 
-    # Validate all questions belong to the test
+    # Verifiko që të gjitha pyetjet i përkasin testit
     valid_questions = (
         db.query(Question)
         .filter(
@@ -61,10 +61,10 @@ def submit_batch_results(
     if invalid_ids:
         raise HTTPException(
             status_code=400,
-            detail=f"Questions not found in test: {sorted(invalid_ids)}",
+            detail=f"Pyetjet nuk u gjetën në test: {sorted(invalid_ids)}",
         )
 
-    # Guard against re-submission for any already-answered questions
+    # Mbrojtje ndaj ridorëzimit për pyetje që kanë tashmë përgjigje
     existing = (
         db.query(Result)
         .filter(
@@ -77,7 +77,7 @@ def submit_batch_results(
         duplicate_question_ids = sorted({r.question_id for r in existing})
         raise HTTPException(
             status_code=400,
-            detail=f"Results already exist for question IDs: {duplicate_question_ids}",
+            detail=f"Rezultatet ekzistojnë tashmë për pyetjet: {duplicate_question_ids}",
         )
 
     new_results = [

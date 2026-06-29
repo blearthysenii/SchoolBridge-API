@@ -11,7 +11,7 @@ from app.utils.security import require_teacher
 from app.models.concept import Concept
 from app.models.test import Test
 
-router = APIRouter(prefix="/subjects", tags=["Subjects"])
+router = APIRouter(prefix="/subjects", tags=["Lëndët"])
 
 
 @router.post("/", response_model=SubjectResponse, status_code=201)

@@ -12,7 +12,7 @@ from app.models.subject import Subject
 from app.utils.security import require_teacher
 from app.schemas.analytics import ClassroomAnalyticsResponse
 
-router = APIRouter(prefix="/analytics/classroom", tags=["Classroom Analytics"])
+router = APIRouter(prefix="/analytics/classroom", tags=["Analitika e klasës"])
 
 
 @router.get("/{classroom_id}", response_model=ClassroomAnalyticsResponse)

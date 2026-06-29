@@ -10,7 +10,7 @@ from app.schemas.common import MessageResponse
 from app.utils.security import require_teacher
 from app.models.result import Result
 
-router = APIRouter(prefix="/students", tags=["Students"])
+router = APIRouter(prefix="/students", tags=["Nxënësit"])
 
 
 @router.post("/", response_model=StudentResponse, status_code=201)

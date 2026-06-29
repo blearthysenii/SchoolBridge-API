@@ -14,7 +14,7 @@ class UserCreate(BaseModel):
     @classmethod
     def password_min_length(cls, v: str) -> str:
         if len(v) < 8:
-            raise ValueError("Password must be at least 8 characters long")
+            raise ValueError("Fjalëkalimi duhet të ketë të paktën 8 karaktere")
         return v
 
 

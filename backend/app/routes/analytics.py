@@ -13,7 +13,7 @@ from app.utils.security import require_teacher
 from app.services.analytics import get_test_analytics
 from app.schemas.analytics import StudentAnalyticsResponse, TestAnalyticsResponse
 
-router = APIRouter(prefix="/analytics", tags=["Analytics"])
+router = APIRouter(prefix="/analytics", tags=["Analitika"])
 
 
 @router.get("/student/{student_id}", response_model=StudentAnalyticsResponse)

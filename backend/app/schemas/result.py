@@ -46,7 +46,7 @@ class BatchResultCreate(BaseModel):
     @classmethod
     def answers_not_empty(cls, v: list) -> list:
         if not v:
-            raise ValueError("answers list cannot be empty")
+            raise ValueError("Lista e përgjigjeve nuk mund të jetë bosh")
         return v
 
 

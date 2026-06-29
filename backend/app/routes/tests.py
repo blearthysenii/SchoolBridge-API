@@ -26,7 +26,7 @@ import os
 from app.models.question_option import QuestionOption
 from app.models.result import Result
 
-router = APIRouter(prefix="/tests", tags=["Tests"])
+router = APIRouter(prefix="/tests", tags=["Testet"])
 
 
 @router.post("/", response_model=TestResponse, status_code=201)

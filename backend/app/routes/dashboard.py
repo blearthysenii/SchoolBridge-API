@@ -14,7 +14,7 @@ from app.models.result import Result
 from app.utils.security import require_teacher
 from app.schemas.dashboard import DashboardInsightsResponse, DashboardStatsResponse
 
-router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
+router = APIRouter(prefix="/dashboard", tags=["Paneli kryesor"])
 
 
 def percentage(correct: int | None, total: int | None) -> float:

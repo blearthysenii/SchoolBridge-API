@@ -9,7 +9,7 @@ from app.schemas.classroom import ClassroomCreate, ClassroomResponse
 from app.schemas.common import MessageResponse
 from app.utils.security import require_teacher
 
-router = APIRouter(prefix="/classrooms", tags=["Classrooms"])
+router = APIRouter(prefix="/classrooms", tags=["Klasat"])
 
 
 @router.post("/", response_model=ClassroomResponse, status_code=201)
@@ -21,7 +21,7 @@ def create_classroom(
     if classroom_data.grade < 1 or classroom_data.grade > 5:
         raise HTTPException(
             status_code=400,
-            detail="Grade must be between 1 and 5"
+            detail="Viti duhet të jetë nga 1 deri në 5"
         )
 
     new_classroom = Classroom(
@@ -62,7 +62,7 @@ def get_classroom(
     ).first()
 
     if not classroom:
-        raise HTTPException(status_code=404, detail="Classroom not found")
+        raise HTTPException(status_code=404, detail="Klasa nuk u gjet")
 
     return classroom
 
@@ -79,7 +79,7 @@ def deactivate_classroom(
     ).first()
 
     if not classroom:
-        raise HTTPException(status_code=404, detail="Classroom not found")
+        raise HTTPException(status_code=404, detail="Klasa nuk u gjet")
 
     classroom.is_active = False
     classroom.deactivated_at = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -102,7 +102,7 @@ def activate_classroom(
     ).first()
 
     if not classroom:
-        raise HTTPException(status_code=404, detail="Classroom not found")
+        raise HTTPException(status_code=404, detail="Klasa nuk u gjet")
 
     classroom.is_active = True
     classroom.deactivated_at = None
@@ -125,10 +125,10 @@ def delete_classroom(
     ).first()
 
     if not classroom:
-        raise HTTPException(status_code=404, detail="Classroom not found")
+        raise HTTPException(status_code=404, detail="Klasa nuk u gjet")
 
     classroom.is_active = False
     classroom.deactivated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     db.commit()
 
-    return {"message": "Classroom deactivated successfully"}
+    return {"message": "Klasa u çaktivizua me sukses"}
