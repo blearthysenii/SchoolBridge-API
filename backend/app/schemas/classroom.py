@@ -16,6 +16,7 @@ class ClassroomResponse(BaseModel):
     is_active: bool
     teacher_id: int
     created_at: datetime
+    deactivated_at: datetime | None = None
 
     class Config:
         from_attributes = True

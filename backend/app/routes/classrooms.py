@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from datetime import datetime, timezone
 
 from app.database import get_db
 from app.models.user import User
@@ -81,6 +82,7 @@ def deactivate_classroom(
         raise HTTPException(status_code=404, detail="Classroom not found")
 
     classroom.is_active = False
+    classroom.deactivated_at = datetime.now(timezone.utc).replace(tzinfo=None)
 
     db.commit()
     db.refresh(classroom)
@@ -103,6 +105,7 @@ def activate_classroom(
         raise HTTPException(status_code=404, detail="Classroom not found")
 
     classroom.is_active = True
+    classroom.deactivated_at = None
 
     db.commit()
     db.refresh(classroom)
@@ -125,6 +128,7 @@ def delete_classroom(
         raise HTTPException(status_code=404, detail="Classroom not found")
 
     classroom.is_active = False
+    classroom.deactivated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     db.commit()
 
     return {"message": "Classroom deactivated successfully"}

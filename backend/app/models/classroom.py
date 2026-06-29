@@ -20,5 +20,6 @@ class Classroom(Base):
     teacher_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
 
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
+    deactivated_at = Column(DateTime, nullable=True)
 
     teacher = relationship("User")
