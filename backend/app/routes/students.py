@@ -41,6 +41,8 @@ def create_student(
     new_student = Student(
         full_name=student_data.full_name,
         personal_number=student_data.personal_number,
+        parent_phone=student_data.parent_phone,
+        final_grade=student_data.final_grade,
         date_birth=student_data.date_birth,
         classroom_id=student_data.classroom_id,
     )
@@ -148,6 +150,12 @@ def update_student(
 
     if student_data.date_birth is not None:
         student.date_birth = student_data.date_birth
+
+    if "parent_phone" in student_data.model_fields_set:
+        student.parent_phone = student_data.parent_phone
+
+    if "final_grade" in student_data.model_fields_set:
+        student.final_grade = student_data.final_grade
 
     db.commit()
     db.refresh(student)

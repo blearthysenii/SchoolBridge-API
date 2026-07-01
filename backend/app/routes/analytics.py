@@ -94,6 +94,8 @@ def get_student_analytics(
     return {
         "student_id": student.id,
         "student_name": student.full_name,
+        "parent_phone": student.parent_phone,
+        "final_grade": student.final_grade,
         "total_results": total_results,
         "correct": total_correct,
         "incorrect": total_incorrect,

@@ -13,12 +13,21 @@ from app.models.question import Question
 from fastapi.responses import FileResponse
 
 from reportlab.platypus import (
+    HRFlowable,
+    KeepTogether,
     SimpleDocTemplate,
     Paragraph,
     Spacer,
+    Table,
+    TableStyle,
 )
 
-from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER, TA_LEFT
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import mm
+from xml.sax.saxutils import escape
 
 import tempfile
 import os
@@ -214,6 +223,7 @@ def download_test_pdf(
         all_options = (
             db.query(QuestionOption)
             .filter(QuestionOption.question_id.in_([q.id for q in questions]))
+            .order_by(QuestionOption.question_id, QuestionOption.id)
             .all()
         )
         for option in all_options:
@@ -224,80 +234,169 @@ def download_test_pdf(
         suffix=".pdf"
     )
 
-    doc = SimpleDocTemplate(temp_file.name)
+    doc = SimpleDocTemplate(
+        temp_file.name,
+        pagesize=A4,
+        rightMargin=18 * mm,
+        leftMargin=18 * mm,
+        topMargin=18 * mm,
+        bottomMargin=18 * mm,
+    )
 
     styles = getSampleStyleSheet()
+    page_width = A4[0] - doc.leftMargin - doc.rightMargin
+    total_points = sum(question.points for question in questions)
 
-    content = []
+    title_style = ParagraphStyle(
+        "TestTitle",
+        parent=styles["Title"],
+        fontName="Helvetica-Bold",
+        fontSize=16,
+        leading=20,
+        alignment=TA_CENTER,
+        textColor=colors.HexColor("#111827"),
+        spaceAfter=10,
+    )
+    field_style = ParagraphStyle(
+        "TestField",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=10,
+        leading=14,
+        textColor=colors.HexColor("#1F2937"),
+    )
+    question_style = ParagraphStyle(
+        "QuestionText",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=10.5,
+        leading=15,
+        alignment=TA_LEFT,
+        textColor=colors.HexColor("#111827"),
+        spaceAfter=8,
+    )
+    option_style = ParagraphStyle(
+        "OptionText",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=10,
+        leading=14,
+        textColor=colors.HexColor("#1F2937"),
+    )
+    def draw_footer(canvas, document):
+        canvas.saveState()
+        canvas.setStrokeColor(colors.HexColor("#E5E7EB"))
+        canvas.setLineWidth(0.4)
+        canvas.line(
+            document.leftMargin,
+            13 * mm,
+            A4[0] - document.rightMargin,
+            13 * mm,
+        )
+        canvas.setFont("Helvetica", 8)
+        canvas.setFillColor(colors.HexColor("#6B7280"))
+        canvas.drawRightString(
+            A4[0] - document.rightMargin,
+            8 * mm,
+            f"Faqe {document.page}",
+        )
+        canvas.restoreState()
 
-    content.append(
-        Paragraph(
-            f"<b>{test.title}</b>",
-            styles["Title"]
+    content = [
+        Paragraph(f"<b>{escape(test.title)}</b>", title_style),
+        Spacer(1, 7 * mm),
+    ]
+
+    header_fields = Table(
+        [
+            [
+                Paragraph("Emri: ________________________________", field_style),
+                Paragraph("Klasa: _______________________________", field_style),
+            ],
+            [
+                Paragraph("Data: ________________________________", field_style),
+                Paragraph(f"Pikët: __________ / {total_points}", field_style),
+            ],
+        ],
+        colWidths=[page_width / 2, page_width / 2],
+        hAlign="LEFT",
+    )
+    header_fields.setStyle(
+        TableStyle(
+            [
+                ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 10),
+                ("TOPPADDING", (0, 0), (-1, -1), 3),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ]
         )
     )
-
-    content.append(Spacer(1, 12))
-
-    content.append(
-        Paragraph(
-            "Emri dhe Mbiemri: ______________________________",
-            styles["Normal"]
-        )
-    )
-
-    content.append(
-        Paragraph(
-            "Data: ______________________________",
-            styles["Normal"]
-        )
-    )
-
-    content.append(Spacer(1, 20))
+    content.extend([header_fields, Spacer(1, 9 * mm)])
 
     for index, question in enumerate(questions, start=1):
-
-        content.append(
+        question_block = [
+            HRFlowable(
+                width="100%",
+                thickness=0.45,
+                color=colors.HexColor("#DADDE3"),
+                spaceBefore=0,
+                spaceAfter=7,
+            ),
             Paragraph(
-                f"{index}. {question.question_text}",
-                styles["Heading4"]
-            )
-        )
+                (
+                    f"<b>{index}.</b> {escape(question.question_text)} "
+                    f"<font size=\"9\" color=\"#4B5563\">({question.points} pikë)</font>"
+                ),
+                question_style,
+            ),
+        ]
 
         options = options_by_question.get(question.id, [])
 
         if options:
-
-            letters = ["A", "B", "C", "D"]
-
-            for i, option in enumerate(options):
-
-                content.append(
+            option_cells = []
+            for option_index, option in enumerate(options):
+                letter = chr(ord("A") + option_index)
+                option_cells.append(
                     Paragraph(
-                        f"{letters[i]}) {option.option_text}",
-                        styles["Normal"]
+                        f"<b>{letter}.</b> {escape(option.option_text)}",
+                        option_style,
                     )
                 )
 
+            option_rows = []
+            for row_index in range(0, len(option_cells), 2):
+                row = option_cells[row_index:row_index + 2]
+                if len(row) == 1:
+                    row.append(Paragraph("", option_style))
+                option_rows.append(row)
+
+            options_table = Table(
+                option_rows,
+                colWidths=[page_width * 0.49, page_width * 0.49],
+                hAlign="LEFT",
+            )
+            options_table.setStyle(
+                TableStyle(
+                    [
+                        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                        ("RIGHTPADDING", (0, 0), (-1, -1), 12),
+                        ("TOPPADDING", (0, 0), (-1, -1), 4),
+                        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ]
+                )
+            )
+            question_block.append(options_table)
         else:
+            blank_space = 28 * mm if question.question_type == "essay" else 14 * mm
+            question_block.append(Spacer(1, blank_space))
 
-            content.append(
-                Paragraph(
-                    "________________________________________",
-                    styles["Normal"]
-                )
-            )
+        question_block.append(Spacer(1, 8 * mm))
+        content.append(KeepTogether(question_block))
 
-            content.append(
-                Paragraph(
-                    "________________________________________",
-                    styles["Normal"]
-                )
-            )
-
-        content.append(Spacer(1, 10))
-
-    doc.build(content)
+    doc.build(content, onFirstPage=draw_footer, onLaterPages=draw_footer)
 
     background_tasks.add_task(os.remove, temp_file.name)
 

@@ -16,6 +16,8 @@ class ConceptStat(BaseModel):
 class StudentAnalyticsResponse(BaseModel):
     student_id: int
     student_name: str
+    parent_phone: str | None = None
+    final_grade: int | None = None
     total_results: int
     correct: int
     incorrect: int

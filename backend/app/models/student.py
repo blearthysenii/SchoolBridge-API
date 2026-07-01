@@ -14,6 +14,8 @@ class Student(Base):
     id = Column(Integer, primary_key=True, index=True)
     full_name = Column(String(100), nullable=False)
     personal_number = Column(String(50), nullable=False)
+    parent_phone = Column(String(30), nullable=True)
+    final_grade = Column(Integer, nullable=True)
     date_birth = Column(Date, nullable=True)
     is_active = Column(Boolean, nullable=False, default=True, server_default="true", index=True)
 

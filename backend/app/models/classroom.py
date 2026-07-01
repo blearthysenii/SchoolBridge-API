@@ -15,6 +15,10 @@ class Classroom(Base):
     name = Column(String(100), nullable=False)
     grade = Column(Integer, nullable=False)
     description = Column(String(255), nullable=True)
+    start_month = Column(String(20), nullable=True)
+    start_year = Column(Integer, nullable=True)
+    end_month = Column(String(20), nullable=True)
+    end_year = Column(Integer, nullable=True)
     is_active = Column(Boolean, nullable=False, default=True, server_default="true", index=True)
 
     teacher_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
