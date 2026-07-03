@@ -8,6 +8,7 @@ from app.models.student import Student
 from app.models.test import Test
 from app.models.user import User
 from app.schemas.result import BatchResultCreate
+from app.services.student_statistics import calculate_student_statistics
 
 
 def submit_batch_results(
@@ -38,6 +39,12 @@ def submit_batch_results(
     )
     if not test:
         raise HTTPException(status_code=404, detail="Testi nuk u gjet")
+
+    if student.classroom_id != test.classroom_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Nxenesi nuk i perket klases se ketij testi",
+        )
 
     # Mbrojtje ndaj pyetjeve të përsëritura brenda të njëjtit dorëzim
     submitted_question_ids = [a.question_id for a in batch_data.answers]
@@ -90,6 +97,8 @@ def submit_batch_results(
     ]
 
     db.add_all(new_results)
+    db.flush()
+    calculate_student_statistics(batch_data.student_id, db)
     db.commit()
     for result in new_results:
         db.refresh(result)

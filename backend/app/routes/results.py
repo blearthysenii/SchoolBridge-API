@@ -17,6 +17,7 @@ from app.schemas.result import (
 )
 from app.schemas.common import MessageResponse
 from app.services.results import submit_batch_results
+from app.services.student_statistics import calculate_student_statistics
 from app.utils.security import require_teacher
 from app.models.concept import Concept
 from app.models.subject import Subject
@@ -50,6 +51,7 @@ def create_result(
         .filter(
             Question.id == result_data.question_id,
             Classroom.teacher_id == current_user.id,
+            Test.classroom_id == student.classroom_id,
         )
         .first()
     )
@@ -79,6 +81,8 @@ def create_result(
     )
 
     db.add(new_result)
+    db.flush()
+    calculate_student_statistics(result_data.student_id, db)
     db.commit()
     db.refresh(new_result)
 

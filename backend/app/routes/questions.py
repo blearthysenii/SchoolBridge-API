@@ -27,6 +27,37 @@ router = APIRouter(
 )
 
 
+def get_teacher_test(test_id: int, db: Session, current_user: User) -> Test | None:
+    return (
+        db.query(Test)
+        .join(Classroom)
+        .filter(
+            Test.id == test_id,
+            Classroom.teacher_id == current_user.id,
+        )
+        .first()
+    )
+
+
+def get_teacher_concept_for_test(
+    concept_id: int,
+    test: Test,
+    db: Session,
+    current_user: User,
+) -> Concept | None:
+    return (
+        db.query(Concept)
+        .join(Subject, Concept.subject_id == Subject.id)
+        .join(Classroom, Subject.classroom_id == Classroom.id)
+        .filter(
+            Concept.id == concept_id,
+            Concept.subject_id == test.subject_id,
+            Classroom.teacher_id == current_user.id,
+        )
+        .first()
+    )
+
+
 def validate_question_payload(question_data: QuestionCreate) -> None:
     if question_data.points < 1:
         raise HTTPException(
@@ -82,27 +113,20 @@ def create_question(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_teacher),
 ):
-    test = (
-        db.query(Test)
-        .join(Classroom)
-        .filter(
-            Test.id == question_data.test_id,
-            Classroom.teacher_id == current_user.id,
-        )
-        .first()
-    )
+    test = get_teacher_test(question_data.test_id, db, current_user)
 
     if not test:
         raise HTTPException(status_code=404, detail="Testi nuk u gjet")
 
-    concept = (
-        db.query(Concept)
-        .filter(Concept.id == question_data.concept_id)
-        .first()
+    concept = get_teacher_concept_for_test(
+        question_data.concept_id,
+        test,
+        db,
+        current_user,
     )
 
     if not concept:
-        raise HTTPException(status_code=404, detail="Koncepti nuk u gjet")
+        raise HTTPException(status_code=404, detail="Tema nuk u gjet ne lenden e ketij testi")
 
     validate_question_payload(question_data)
 
@@ -236,12 +260,20 @@ def update_question(
     if not question:
         raise HTTPException(status_code=404, detail="Pyetja nuk u gjet")
 
-    concept = db.query(Concept).filter(
-        Concept.id == question_data.concept_id
-    ).first()
+    target_test = get_teacher_test(question_data.test_id, db, current_user)
+
+    if not target_test:
+        raise HTTPException(status_code=404, detail="Testi nuk u gjet")
+
+    concept = get_teacher_concept_for_test(
+        question_data.concept_id,
+        target_test,
+        db,
+        current_user,
+    )
 
     if not concept:
-        raise HTTPException(status_code=404, detail="Koncepti nuk u gjet")
+        raise HTTPException(status_code=404, detail="Tema nuk u gjet ne lenden e ketij testi")
 
     validate_question_payload(question_data)
 

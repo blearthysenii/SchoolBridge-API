@@ -189,7 +189,7 @@ def delete_subject(
     if has_concepts or has_tests:
         subject.is_active = False
         db.commit()
-        return {"message": "Lenda ka koncepte ose teste te lidhura, u be joaktive (jo e fshire)"}
+        return {"message": "Lenda ka tema ose teste te lidhura, u be joaktive (jo e fshire)"}
 
     db.delete(subject)
     db.commit()

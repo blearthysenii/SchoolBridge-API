@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Literal, Optional
 import random
 
+import httpx
 from app.database import get_db
 from app.models.user import User
 from app.schemas.user import (
@@ -64,6 +65,7 @@ class GoogleUserInfo(BaseModel):
 class GoogleLoginRequest(BaseModel):
     credential: str
     user_info: Optional[GoogleUserInfo] = None
+    remember_me: bool = False
 
 
 class GoogleCompleteRegisterRequest(BaseModel):
@@ -72,6 +74,7 @@ class GoogleCompleteRegisterRequest(BaseModel):
     date_birth: date | None = None
     role: Literal["teacher"] = "teacher"
     password: str
+    remember_me: bool = False
 
     @field_validator("password")
     @classmethod
@@ -81,8 +84,48 @@ class GoogleCompleteRegisterRequest(BaseModel):
         return v
 
 
+def token_expires_delta(remember_me: bool) -> timedelta:
+    if remember_me:
+        return timedelta(days=settings.REMEMBER_ME_ACCESS_TOKEN_EXPIRE_DAYS)
+    return timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+
+
+def token_expires_seconds(remember_me: bool) -> int:
+    return int(token_expires_delta(remember_me).total_seconds())
+
+
 def generate_verification_code() -> str:
     return str(random.randint(100000, 999999))
+
+
+def get_google_user_from_access_token(access_token: str) -> tuple[str, str | None]:
+    try:
+        response = httpx.get(
+            "https://www.googleapis.com/oauth2/v3/userinfo",
+            headers={"Authorization": f"Bearer {access_token}"},
+            timeout=10,
+        )
+    except httpx.RequestError:
+        raise HTTPException(
+            status_code=400,
+            detail="Nuk u verifikua dot llogaria Google. Provoni perseri.",
+        )
+
+    if response.status_code >= 400:
+        raise HTTPException(status_code=400, detail="Tokeni i Google nuk eshte valid")
+
+    google_user = response.json()
+    if not google_user.get("email_verified", False):
+        raise HTTPException(
+            status_code=400,
+            detail="Emaili i llogarise Google nuk eshte i verifikuar",
+        )
+
+    email = google_user.get("email")
+    if not email:
+        raise HTTPException(status_code=400, detail="Emaili i Google nuk u gjet")
+
+    return email, google_user.get("name")
 
 
 @router.get("/", response_model=MessageResponse)
@@ -293,25 +336,25 @@ def login_user(user_data: UserLogin, db: Session = Depends(get_db)):
             "user_id": user.id,
             "email": user.email,
             "role": user.role,
-        }
+        },
+        expires_delta=token_expires_delta(user_data.remember_me),
     )
 
     return {
         "access_token": token,
         "token_type": "bearer",
+        "expires_in": token_expires_seconds(user_data.remember_me),
+        "remember_me": user_data.remember_me,
     }
 
 
 @router.post("/google-login", response_model=GoogleLoginResponse)
 def google_login(data: GoogleLoginRequest, db: Session = Depends(get_db)):
     try:
-        # Rruga e re: useGoogleLogin (implicit flow) dergon access_token + user_info
+        # Rruga e re: useGoogleLogin dergon access_token. Backend e verifikon
+        # direkt te Google dhe nuk i beson email-it te derguar nga klienti.
         if data.user_info:
-            email = data.user_info.email
-            full_name = data.user_info.name
-
-            if not email:
-                raise HTTPException(status_code=400, detail="Emaili i Google nuk u gjet")
+            email, full_name = get_google_user_from_access_token(data.credential)
 
         # Rruga e vjeter: GoogleLogin komponenti dergon id_token si credential
         else:
@@ -345,13 +388,16 @@ def google_login(data: GoogleLoginRequest, db: Session = Depends(get_db)):
                     "user_id": user.id,
                     "email": user.email,
                     "role": user.role,
-                }
+                },
+                expires_delta=token_expires_delta(data.remember_me),
             )
 
             return {
                 "status": "existing_user",
                 "access_token": token,
                 "token_type": "bearer",
+                "expires_in": token_expires_seconds(data.remember_me),
+                "remember_me": data.remember_me,
             }
 
         return {
@@ -362,8 +408,7 @@ def google_login(data: GoogleLoginRequest, db: Session = Depends(get_db)):
 
     except HTTPException:
         raise
-    except Exception as e:
-        print("GOOGLE LOGIN ERROR:", e)
+    except Exception:
         raise HTTPException(status_code=400, detail="Hyrja me Google deshtoi. Provo perseri.")
 
 
@@ -397,12 +442,15 @@ def google_complete_register(
             "user_id": new_user.id,
             "email": new_user.email,
             "role": new_user.role,
-        }
+        },
+        expires_delta=token_expires_delta(data.remember_me),
     )
 
     return {
         "access_token": token,
         "token_type": "bearer",
+        "expires_in": token_expires_seconds(data.remember_me),
+        "remember_me": data.remember_me,
     }
 
 

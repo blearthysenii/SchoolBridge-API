@@ -32,11 +32,14 @@ class UserResponse(BaseModel):
 class UserLogin(BaseModel):
     email: EmailStr
     password: str
+    remember_me: bool = False
 
 
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str
+    expires_in: int | None = None
+    remember_me: bool = False
 
 
 class VerifyEmailRequest(BaseModel):
@@ -62,5 +65,7 @@ class GoogleLoginResponse(BaseModel):
     status: str
     access_token: str | None = None
     token_type: str | None = None
+    expires_in: int | None = None
+    remember_me: bool = False
     email: EmailStr | None = None
     full_name: str | None = None

@@ -11,7 +11,7 @@ from app.schemas.concept import ConceptCreate, ConceptUpdate, ConceptResponse
 from app.schemas.common import MessageResponse
 from app.utils.security import require_teacher
 
-router = APIRouter(prefix="/concepts", tags=["Konceptet"])
+router = APIRouter(prefix="/concepts", tags=["Temat"])
 
 
 @router.post("/", response_model=ConceptResponse, status_code=201)
@@ -41,7 +41,7 @@ def create_concept(
     if existing_concept:
         raise HTTPException(
             status_code=400,
-            detail="Nje koncept me kete emer ekziston tashmë ne kete lende",
+            detail="Nje teme me kete emer ekziston tashmë ne kete lende",
         )
 
     new_concept = Concept(
@@ -133,7 +133,7 @@ def get_concept(
     )
 
     if not concept:
-        raise HTTPException(status_code=404, detail="Koncepti nuk u gjet")
+        raise HTTPException(status_code=404, detail="Tema nuk u gjet")
 
     return concept
 
@@ -157,7 +157,7 @@ def update_concept(
     )
 
     if not concept:
-        raise HTTPException(status_code=404, detail="Koncepti nuk u gjet")
+        raise HTTPException(status_code=404, detail="Tema nuk u gjet")
 
     existing_concept = db.query(Concept).filter(
         Concept.name == concept_data.name,
@@ -168,7 +168,7 @@ def update_concept(
     if existing_concept:
         raise HTTPException(
             status_code=400,
-            detail="Nje koncept me kete emer ekziston tashmë ne kete lende",
+            detail="Nje teme me kete emer ekziston tashmë ne kete lende",
         )
 
     concept.name = concept_data.name
@@ -197,7 +197,7 @@ def restore_concept(
     )
 
     if not concept:
-        raise HTTPException(status_code=404, detail="Koncepti nuk u gjet")
+        raise HTTPException(status_code=404, detail="Tema nuk u gjet")
 
     concept.is_active = True
 
@@ -225,14 +225,14 @@ def delete_concept(
     )
 
     if not concept:
-        raise HTTPException(status_code=404, detail="Koncepti nuk u gjet")
+        raise HTTPException(status_code=404, detail="Tema nuk u gjet")
 
     if db.query(Question).filter(Question.concept_id == concept.id).first():
         concept.is_active = False
         db.commit()
-        return {"message": "Koncepti ka pyetje te lidhura, u be joaktiv (jo i fshire)"}
+        return {"message": "Tema ka pyetje te lidhura, u be joaktive (jo e fshire)"}
 
     db.delete(concept)
     db.commit()
 
-    return {"message": "Koncepti u fshi me sukses"}
+    return {"message": "Tema u fshi me sukses"}
