@@ -26,6 +26,7 @@ class StudentAnswer(Base):
     points_earned = Column(Integer, nullable=False, default=0, server_default="0")
     ai_feedback_for_teacher = Column(Text, nullable=True)
     ai_confidence = Column(Float, nullable=True)
+    needs_teacher_review = Column(Boolean, nullable=False, default=False, server_default="false")
     teacher_points_override = Column(Integer, nullable=True)
     teacher_feedback_override = Column(Text, nullable=True)
     graded_by = Column(String(20), nullable=False, default="system", server_default="system")

@@ -67,6 +67,12 @@ class PublicQuestion(BaseModel):
     options: list[PublicQuestionOption]
 
 
+class PublicSavedAnswer(BaseModel):
+    question_id: int
+    selected_option_id: int | None = None
+    written_answer: str | None = None
+
+
 class PublicAttemptResponse(BaseModel):
     attempt_id: int
     session_id: int
@@ -76,6 +82,7 @@ class PublicAttemptResponse(BaseModel):
     test_id: int
     test_title: str
     questions: list[PublicQuestion]
+    saved_answers: list[PublicSavedAnswer] = []
 
 
 class PublicAnswerSubmit(BaseModel):
@@ -108,6 +115,7 @@ class TeacherAnswerResult(BaseModel):
     max_points: int
     ai_feedback_for_teacher: str | None = None
     ai_confidence: float | None = None
+    needs_teacher_review: bool = False
     teacher_points_override: int | None = None
     teacher_feedback_override: str | None = None
     feedback_for_teacher: str | None = None

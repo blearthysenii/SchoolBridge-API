@@ -19,6 +19,14 @@ class AiGrade:
     feedback: str
 
 
+@dataclass
+class AiGradingContext:
+    grade: int | None = None
+    classroom_name: str | None = None
+    subject: str | None = None
+    concept: str | None = None
+
+
 def is_text_question(question: Question) -> bool:
     return question.question_type in TEXT_QUESTION_TYPES
 
@@ -55,15 +63,10 @@ def _clamp_grade(raw: dict, max_points: int) -> AiGrade:
 def grade_text_answer_with_ai(
     question: Question,
     student_answer: str | None,
+    context: AiGradingContext | None = None,
 ) -> AiGrade:
     if not is_text_question(question):
         raise ValueError("AI grading is only allowed for text-based questions")
-
-    if not settings.OPENAI_API_KEY:
-        raise HTTPException(
-            status_code=503,
-            detail="OPENAI_API_KEY mungon ne konfigurimin e backend-it.",
-        )
 
     if not student_answer or not student_answer.strip():
         return AiGrade(
@@ -73,8 +76,21 @@ def grade_text_answer_with_ai(
             feedback="No answer provided.",
         )
 
+    if not settings.OPENAI_API_KEY:
+        raise HTTPException(
+            status_code=503,
+            detail="OPENAI_API_KEY mungon ne konfigurimin e backend-it.",
+        )
+
+    context = context or AiGradingContext()
     grading_payload = {
+        "grade": context.grade,
+        "classroom": context.classroom_name,
+        "subject": context.subject,
+        "concept": context.concept,
+        "question_type": question.question_type,
         "question": question.question_text,
+        "expected_answer": question.expected_answer,
         "student_answer": student_answer.strip(),
         "max_points": question.points,
     }
@@ -83,11 +99,17 @@ def grade_text_answer_with_ai(
         {
             "role": "system",
             "content": (
-                "You are an experienced English teacher grading ONLY this text-based answer. "
-                "Use the question, the student's answer, and the max points. "
-                "Do not require an expected answer or rubric. "
+                "You are an experienced teacher grading ONLY this text-based student answer. "
+                "Grade at the school level provided in the JSON. "
+                "A Grade 1 answer must be judged with much lower language and completeness "
+                "expectations than a higher-grade answer. "
+                "Use the subject, concept, question type, question, optional expected answer, "
+                "student answer, and max points. "
                 "Evaluate whether the answer actually answers the question, and assess meaning, "
                 "grammar, spelling, vocabulary, sentence structure, relevance, and completeness. "
+                "If an expected answer is provided, use it as the teacher rubric, but still allow "
+                "equivalent correct wording. If no expected answer is provided, grade from the "
+                "question and classroom context. "
                 "Award partial credit when appropriate. "
                 "Return STRICT JSON ONLY, with no markdown and no extra text. "
                 "The JSON must contain: is_correct boolean, points_earned number, "
