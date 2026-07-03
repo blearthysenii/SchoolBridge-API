@@ -1,7 +1,15 @@
 from datetime import datetime, timezone
+from io import BytesIO
 import random
+from xml.sax.saxutils import escape
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import StreamingResponse
+from reportlab.lib.enums import TA_CENTER
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import mm
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -32,6 +40,7 @@ from app.schemas.online_test import (
     TestSessionResultsResponse,
 )
 from app.services.ai_analysis import get_or_generate_ai_analysis
+from app.services.student_statistics import calculate_student_statistics, sync_online_attempt_to_results
 from app.utils.security import require_teacher
 
 router = APIRouter(prefix="/test-sessions", tags=["Seancat online"])
@@ -124,6 +133,7 @@ def teacher_answer_payload(
         "max_points": question.points,
         "ai_feedback_for_teacher": answer.ai_feedback_for_teacher,
         "ai_confidence": answer.ai_confidence,
+        "needs_teacher_review": answer.needs_teacher_review,
         "teacher_points_override": answer.teacher_points_override,
         "teacher_feedback_override": answer.teacher_feedback_override,
         "feedback_for_teacher": effective_answer_feedback(answer),
@@ -325,8 +335,11 @@ def override_session_answer_grade(
         if override_data.is_correct is not None
         else override_data.points_earned > 0
     )
+    answer.needs_teacher_review = False
     answer.graded_by = "teacher"
     recalculate_attempt_score(attempt, db)
+    sync_online_attempt_to_results(attempt, db)
+    calculate_student_statistics(attempt.student_id, db)
     db.query(AiSessionAnalysis).filter(
         AiSessionAnalysis.session_id == session.id,
     ).delete(synchronize_session=False)
@@ -629,6 +642,90 @@ def delete_session_ai_analysis(
     db.delete(analysis)
     db.commit()
     return {"message": "Analiza nga AI u fshi me sukses"}
+
+
+@router.get("/{session_id}/ai-analysis/pdf")
+def download_session_ai_analysis_pdf(
+    session_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_teacher),
+):
+    session = get_teacher_session(session_id, db, current_user)
+    analysis = db.query(AiSessionAnalysis).filter(
+        AiSessionAnalysis.session_id == session.id,
+        AiSessionAnalysis.teacher_id == current_user.id,
+    ).first()
+    if not analysis:
+        raise HTTPException(status_code=404, detail="Analiza nga AI nuk eshte gjeneruar ende")
+
+    test = db.query(Test).filter(Test.id == session.test_id).first()
+    classroom = db.query(Classroom).filter(Classroom.id == session.classroom_id).first()
+
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        rightMargin=18 * mm,
+        leftMargin=18 * mm,
+        topMargin=18 * mm,
+        bottomMargin=18 * mm,
+    )
+    base_styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(
+        "AiReportTitle",
+        parent=base_styles["Title"],
+        alignment=TA_CENTER,
+        fontName="Helvetica-Bold",
+        fontSize=16,
+        leading=20,
+        spaceAfter=10,
+    )
+    meta_style = ParagraphStyle(
+        "AiReportMeta",
+        parent=base_styles["Normal"],
+        fontName="Helvetica",
+        fontSize=9,
+        leading=12,
+        textColor="#475569",
+        spaceAfter=3,
+    )
+    body_style = ParagraphStyle(
+        "AiReportBody",
+        parent=base_styles["BodyText"],
+        fontName="Helvetica",
+        fontSize=10.5,
+        leading=15,
+        spaceAfter=6,
+    )
+
+    story = [
+        Paragraph("Raporti i Analizës nga AI", title_style),
+        Paragraph(f"Testi: {escape(test.title if test else '')}", meta_style),
+        Paragraph(f"Klasa: {escape(classroom.name if classroom else '')}", meta_style),
+        Paragraph(f"Seanca: {escape(session.session_code)}", meta_style),
+        Paragraph(
+            f"Modeli: {escape(analysis.model_name)} · Përditësuar: "
+            f"{analysis.updated_at.strftime('%d.%m.%Y %H:%M')}",
+            meta_style,
+        ),
+        Spacer(1, 8),
+    ]
+
+    for line in analysis.analysis_text.splitlines():
+        text = line.strip()
+        if not text:
+            story.append(Spacer(1, 6))
+            continue
+        story.append(Paragraph(escape(text), body_style))
+
+    doc.build(story)
+    buffer.seek(0)
+    filename = f"schoolbridge-ai-analysis-{session.session_code}.pdf"
+    return StreamingResponse(
+        buffer,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.get("/{session_code}", response_model=TestSessionDetailResponse)
