@@ -22,6 +22,7 @@ class StudentUpdate(BaseModel):
 class StudentResponse(BaseModel):
     id: int
     full_name: str
+    student_code: str
     personal_number: str
     parent_phone: str | None = None
     final_grade: int | None = None

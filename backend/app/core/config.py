@@ -11,6 +11,8 @@ class Settings(BaseSettings):
 
     RESEND_API_KEY: str | None = None
     RESEND_FROM_EMAIL: str | None = None
+    OPENAI_API_KEY: str | None = None
+    AI_MODEL: str = "gpt-4o-mini"
 
     CORS_ORIGINS: str = "http://localhost:5173"
 

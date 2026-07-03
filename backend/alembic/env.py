@@ -20,6 +20,10 @@ from app.models.test import Test
 from app.models.question import Question
 from app.models.question_option import QuestionOption
 from app.models.result import Result
+from app.models.test_session import TestSession
+from app.models.student_attempt import StudentAttempt
+from app.models.student_answer import StudentAnswer
+from app.models.ai_session_analysis import AiSessionAnalysis
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

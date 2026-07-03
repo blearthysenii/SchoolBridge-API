@@ -18,6 +18,7 @@ class Question(Base):
     question_type = Column(String(30), nullable=False, default="multiple_choice")
     layout_position = Column(String(20), nullable=False, default="full")
     points = Column(Integer, nullable=False, default=1)
+    expected_answer = Column(Text, nullable=True)
 
     test_id = Column(Integer, ForeignKey("tests.id"), nullable=False, index=True)
     concept_id = Column(Integer, ForeignKey("concepts.id"), nullable=False, index=True)

@@ -34,6 +34,7 @@ import os
 
 from app.models.question_option import QuestionOption
 from app.models.result import Result
+from app.models.test_session import TestSession
 
 router = APIRouter(prefix="/tests", tags=["Testet"])
 
@@ -429,8 +430,11 @@ def delete_test(
         .filter(Question.test_id == test.id)
         .first()
     )
+    has_online_sessions = db.query(TestSession).filter(
+        TestSession.test_id == test.id,
+    ).first()
 
-    if has_results:
+    if has_results or has_online_sessions:
         test.status = "archived"
         db.commit()
         return {"message": "Testi ka rezultate te lidhura, u arkivua (jo i fshire)"}

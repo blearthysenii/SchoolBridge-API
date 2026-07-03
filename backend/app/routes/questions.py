@@ -12,10 +12,14 @@ from app.models.question import Question
 from app.models.student import Student
 from app.models.result import Result
 from app.models.question_option import QuestionOption
+from app.models.student_answer import StudentAnswer
 
 from app.schemas.question import QuestionCreate, QuestionResponse, QuestionWithContextResponse
 from app.schemas.common import MessageResponse
 from app.utils.security import require_teacher
+
+
+TEXT_QUESTION_TYPES = ["short_answer", "essay"]
 
 router = APIRouter(
     prefix="/questions",
@@ -47,7 +51,7 @@ def validate_question_payload(question_data: QuestionCreate) -> None:
                 detail="Duhet te zgjedhet saktesisht nje pergjigje e sakte"
             )
 
-    if question_data.question_type in ["short_answer", "essay"]:
+    if question_data.question_type in TEXT_QUESTION_TYPES:
         if len(question_data.options) > 0:
             raise HTTPException(
                 status_code=400,
@@ -110,6 +114,11 @@ def create_question(
             question_type=question_data.question_type,
             layout_position=question_data.layout_position,
             points=question_data.points,
+            expected_answer=(
+                question_data.expected_answer.strip()
+                if question_data.question_type in TEXT_QUESTION_TYPES and question_data.expected_answer
+                else None
+            ),
         )
 
         db.add(new_question)
@@ -200,6 +209,7 @@ def get_questions_by_student(
             "question_type": question.question_type,
             "layout_position": question.layout_position,
             "points": question.points,
+            "expected_answer": question.expected_answer,
         }
         for question, concept, subject in questions
     ]
@@ -242,6 +252,11 @@ def update_question(
         question.question_type = question_data.question_type
         question.layout_position = question_data.layout_position
         question.points = question_data.points
+        question.expected_answer = (
+            question_data.expected_answer.strip()
+            if question_data.question_type in TEXT_QUESTION_TYPES and question_data.expected_answer
+            else None
+        )
 
         db.query(QuestionOption).filter(
             QuestionOption.question_id == question.id
@@ -291,8 +306,11 @@ def delete_question(
     has_results = db.query(Result).filter(
         Result.question_id == question.id
     ).first()
+    has_online_answers = db.query(StudentAnswer).filter(
+        StudentAnswer.question_id == question.id
+    ).first()
 
-    if has_results:
+    if has_results or has_online_answers:
         raise HTTPException(
             status_code=400,
             detail="Pyetja nuk mund te fshihet sepse ka rezultate"

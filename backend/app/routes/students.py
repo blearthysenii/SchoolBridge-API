@@ -8,7 +8,9 @@ from app.models.classroom import Classroom
 from app.schemas.student import StudentCreate, StudentUpdate, StudentResponse
 from app.schemas.common import MessageResponse
 from app.utils.security import require_teacher
+from app.utils.student_code import generate_unique_student_code
 from app.models.result import Result
+from app.models.student_attempt import StudentAttempt
 
 router = APIRouter(prefix="/students", tags=["Nxënësit"])
 
@@ -40,6 +42,7 @@ def create_student(
 
     new_student = Student(
         full_name=student_data.full_name,
+        student_code=generate_unique_student_code(db),
         personal_number=student_data.personal_number,
         parent_phone=student_data.parent_phone,
         final_grade=student_data.final_grade,
@@ -221,7 +224,12 @@ def delete_student(
     if not student:
         raise HTTPException(status_code=404, detail="Nxenesi nuk u gjet")
 
-    if db.query(Result).filter(Result.student_id == student.id).first():
+    has_offline_results = db.query(Result).filter(Result.student_id == student.id).first()
+    has_online_attempts = db.query(StudentAttempt).filter(
+        StudentAttempt.student_id == student.id,
+    ).first()
+
+    if has_offline_results or has_online_attempts:
         raise HTTPException(
             status_code=400,
             detail="Nxenesi nuk mund te fshihet sepse ka rezultate. Perdor /deactivate per ta bere joaktiv.",

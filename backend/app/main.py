@@ -14,6 +14,10 @@ from app.models.test import Test  # noqa: F401
 from app.models.question import Question  # noqa: F401
 from app.models.result import Result  # noqa: F401
 from app.models.question_option import QuestionOption  # noqa: F401
+from app.models.test_session import TestSession  # noqa: F401
+from app.models.student_attempt import StudentAttempt  # noqa: F401
+from app.models.student_answer import StudentAnswer  # noqa: F401
+from app.models.ai_session_analysis import AiSessionAnalysis  # noqa: F401
 
 from app.routes.users import router as users_router
 from app.routes.classrooms import router as classrooms_router
@@ -26,6 +30,8 @@ from app.routes.results import router as results_router
 from app.routes.analytics import router as analytics_router
 from app.routes.classroom_analytics import router as classroom_analytics_router
 from app.routes.dashboard import router as dashboard_router
+from app.routes.test_sessions import router as test_sessions_router
+from app.routes.online_tests import router as online_tests_router
 
 
 app = FastAPI(
@@ -55,6 +61,8 @@ app.include_router(results_router)
 app.include_router(analytics_router)
 app.include_router(classroom_analytics_router)
 app.include_router(dashboard_router)
+app.include_router(test_sessions_router)
+app.include_router(online_tests_router)
 
 
 @app.get("/")

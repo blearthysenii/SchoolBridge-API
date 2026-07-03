@@ -39,6 +39,7 @@ class QuestionCreate(BaseModel):
     question_type: QuestionType = "multiple_choice"
     layout_position: LayoutPosition = "full"
     points: int = 1
+    expected_answer: str | None = None
     options: list[QuestionOptionCreate] = Field(default_factory=list)
 
 
@@ -50,6 +51,7 @@ class QuestionResponse(BaseModel):
     question_type: str
     layout_position: str
     points: int
+    expected_answer: str | None = None
     created_at: datetime
     options: list[QuestionOptionResponse] = []
 
@@ -68,3 +70,4 @@ class QuestionWithContextResponse(BaseModel):
     question_type: str
     layout_position: str
     points: int
+    expected_answer: str | None = None
