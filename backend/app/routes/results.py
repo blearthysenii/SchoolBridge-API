@@ -14,9 +14,11 @@ from app.schemas.result import (
     ResultWithContextResponse,
     BatchResultCreate,
     BatchResultResponse,
+    TestResultStateResponse,
+    TestResultUpdateRequest,
 )
 from app.schemas.common import MessageResponse
-from app.services.results import submit_batch_results
+from app.services.results import get_test_result_state, submit_batch_results, update_test_results
 from app.services.student_statistics import calculate_student_statistics
 from app.utils.security import require_teacher
 from app.models.concept import Concept
@@ -157,6 +159,27 @@ def get_results_by_student(
         }
         for result, question, concept, subject in results
     ]
+
+
+@router.get("/test/{test_id}/student/{student_id}", response_model=TestResultStateResponse)
+def get_results_by_student_and_test(
+    test_id: int,
+    student_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_teacher),
+):
+    return get_test_result_state(student_id, test_id, db, current_user)
+
+
+@router.put("/test/{test_id}/student/{student_id}", response_model=TestResultStateResponse)
+def update_results_by_student_and_test(
+    test_id: int,
+    student_id: int,
+    update_data: TestResultUpdateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_teacher),
+):
+    return update_test_results(student_id, test_id, update_data, db, current_user)
 
 
 @router.delete("/{result_id}", response_model=MessageResponse)

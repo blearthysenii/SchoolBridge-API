@@ -56,3 +56,41 @@ class BatchResultResponse(BaseModel):
     incorrect: int
     score: int
     results: list[ResultResponse]
+
+
+class TestQuestionResultResponse(BaseModel):
+    question_id: int
+    question_text: str
+    question_type: str
+    current_is_correct: bool | None = None
+    current_points: int | None = None
+    max_points: int
+    graded_by: str | None = None
+    ai_feedback_for_teacher: str | None = None
+    teacher_feedback_override: str | None = None
+    needs_teacher_review: bool = False
+    source_type: str | None = None
+    answer_id: int | None = None
+    result_id: int | None = None
+
+
+class TestResultStateResponse(BaseModel):
+    student_id: int
+    test_id: int
+    has_existing_results: bool
+    submitted: int
+    correct: int
+    incorrect: int
+    score: int
+    questions: list[TestQuestionResultResponse]
+
+
+class TestResultUpdateRequest(BaseModel):
+    answers: list[BatchAnswerItem]
+
+    @field_validator("answers")
+    @classmethod
+    def answers_not_empty(cls, v: list) -> list:
+        if not v:
+            raise ValueError("Lista e pÃ«rgjigjeve nuk mund tÃ« jetÃ« bosh")
+        return v
