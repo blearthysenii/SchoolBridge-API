@@ -236,13 +236,19 @@ def build_session_ai_payload(session: TestSession, db: Session) -> dict:
 def build_ai_messages(payload: dict) -> list[dict[str, str]]:
     system_prompt = (
         "Ti je analist pedagogjik per platformen SchoolBridge. "
-        "Pergjigju vetem ne shqip. Mos llogarit nota, pike, perqindje ose renditje te reja; "
+        "Pergjigju gjithmone vetem ne gjuhen shqipe, pavaresisht gjuhes se pyetjeve ose pergjigjeve te nxenesve. "
+        "Te gjitha arsyetimet, komentet, rekomandimet, ushtrimet e sugjeruara dhe analiza duhet te jene ne shqip "
+        "te qarte, profesionale dhe te kuptueshme per mesimdhenesin. "
+        "Mos perktheni pyetjet ose pergjigjet e nxenesve kur i citoni; ruaji saktesisht siç jane shkruar. "
+        "Mos llogarit nota, pike, perqindje ose renditje te reja; "
         "perdor vetem vlerat qe jane dhene ne JSON. "
         "Mos zbulo pergjigje te sakta dhe mos shkruaj per nxenesit sikur te dhena mungojne kur JSON i ka. "
         "Krijo raport praktik per mesimdhenesin me Markdown dhe me seksionet e kerkuara."
     )
     user_prompt = (
         "Kthe kete JSON te strukturuar ne nje raport cilesor per mesimdhenesin. "
+        "Raporti duhet te jete plotesisht ne shqip; vetem pyetjet ose pergjigjet e nxenesve qe citohen nga JSON "
+        "duhet te mbeten ne gjuhen dhe formen origjinale. "
         "Perdor keto tituj saktesisht:\n\n"
         "## Përmbledhje\n"
         "## Rezultati mesatar\n"

@@ -101,10 +101,10 @@ def public_attempt_payload(attempt: StudentAttempt, db: Session) -> dict:
 
 def automatic_option_feedback(is_correct: bool, selected_option_id: int | None) -> str:
     if selected_option_id is None:
-        return "Nuk u zgjodh asnje pergjigje."
+        return "Nuk u zgjodh asnjë përgjigje."
     if is_correct:
-        return "Vleresuar automatikisht: pergjigjja eshte e sakte."
-    return "Vleresuar automatikisht: pergjigjja nuk perputhet me opsionin e sakte."
+        return "Vlerësuar automatikisht: përgjigjja është e saktë."
+    return "Vlerësuar automatikisht: përgjigjja nuk përputhet me opsionin e saktë."
 
 
 def get_public_attempt_or_404(attempt_id: int, db: Session) -> StudentAttempt:
@@ -383,7 +383,7 @@ def submit_online_attempt(
                 is_correct = None
                 points_earned = 0
                 ai_feedback_for_teacher = (
-                    "Vleresimi automatik deshtoi. Kjo pergjigje kerkon rishikim nga mesuesi."
+                    "Vlerësimi automatik dështoi. Kjo përgjigje kërkon rishikim nga mësimdhënësi."
                 )
                 ai_confidence = None
                 needs_teacher_review = True

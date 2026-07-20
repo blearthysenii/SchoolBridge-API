@@ -6,6 +6,7 @@ from fastapi import HTTPException
 
 from app.core.config import settings
 from app.models.question import Question
+from app.services.ai_feedback_language import ensure_ai_feedback_in_albanian
 
 
 TEXT_QUESTION_TYPES = {"short_answer", "essay"}
@@ -73,7 +74,7 @@ def grade_text_answer_with_ai(
             is_correct=False,
             points_earned=0,
             confidence=1.0,
-            feedback="No answer provided.",
+            feedback="Nxënësi nuk ka dhënë përgjigje.",
         )
 
     if not settings.OPENAI_API_KEY:
@@ -99,22 +100,24 @@ def grade_text_answer_with_ai(
         {
             "role": "system",
             "content": (
-                "You are an experienced teacher grading ONLY this text-based student answer. "
-                "Grade at the school level provided in the JSON. "
-                "A Grade 1 answer must be judged with much lower language and completeness "
-                "expectations than a higher-grade answer. "
-                "Use the subject, concept, question type, question, optional expected answer, "
-                "student answer, and max points. "
-                "Evaluate whether the answer actually answers the question, and assess meaning, "
-                "grammar, spelling, vocabulary, sentence structure, relevance, and completeness. "
-                "If an expected answer is provided, use it as the teacher rubric, but still allow "
-                "equivalent correct wording. If no expected answer is provided, grade from the "
-                "question and classroom context. "
-                "Award partial credit when appropriate. "
-                "Return STRICT JSON ONLY, with no markdown and no extra text. "
-                "The JSON must contain: is_correct boolean, points_earned number, "
-                "max_points number, confidence number from 0 to 1, feedback string for the teacher. "
-                "Do not award more than max_points."
+                "Ti je një mësimdhënës me përvojë që vlerëson vetëm këtë përgjigje tekstuale të nxënësit. "
+                "Vlerëso sipas nivelit shkollor të dhënë në JSON. "
+                "Përgjigjja e një nxënësi të klasës së parë duhet të gjykohet me pritshmëri shumë më të ulëta "
+                "për gjuhën dhe plotësinë sesa përgjigjja e një nxënësi në klasë më të lartë. "
+                "Përdor lëndën, temën, llojin e pyetjes, pyetjen, përgjigjen e pritur opsionale, "
+                "përgjigjen e nxënësit dhe pikët maksimale. "
+                "Mos e përkthe pyetjen, përgjigjen e pritur ose përgjigjen e nxënësit; trajtoji saktësisht siç janë shkruar. "
+                "Vlerëso nëse përgjigjja i përgjigjet realisht pyetjes dhe analizo kuptimin, gramatikën, drejtshkrimin, "
+                "fjalorin, strukturën e fjalisë, relevancën dhe plotësinë. "
+                "Nëse ekziston përgjigje e pritur, përdore si kriter të mësimdhënësit, por prano edhe formulime të barasvlershme. "
+                "Nëse nuk ekziston përgjigje e pritur, vlerëso sipas pyetjes dhe kontekstit të klasës. "
+                "Jep pikë të pjesshme kur është e përshtatshme. "
+                "Kthe VETËM JSON strikt, pa Markdown dhe pa tekst shtesë. "
+                "JSON duhet të përmbajë: is_correct si boolean, points_earned si numër, "
+                "max_points si numër, confidence si numër nga 0 deri në 1 dhe feedback si tekst për mësimdhënësin. "
+                "Fusha feedback duhet të jetë gjithmonë vetëm në gjuhën shqipe, me shqipe të qartë, profesionale dhe të kuptueshme. "
+                "Në feedback mos përkthe pyetjen ose përgjigjen e nxënësit; nëse i referohesh, ruaji siç janë shkruar. "
+                "Mos jep më shumë pikë se max_points."
             ),
         },
         {
@@ -171,4 +174,12 @@ def grade_text_answer_with_ai(
             detail="OpenAI nuk ktheu JSON te vlefshem per vleresimin.",
         )
 
-    return _clamp_grade(parsed, question.points)
+    grade = _clamp_grade(parsed, question.points)
+    grade.feedback = ensure_ai_feedback_in_albanian(
+        grade.feedback,
+        grading_payload,
+        is_correct=grade.is_correct,
+        points_earned=grade.points_earned,
+        max_points=question.points,
+    )
+    return grade

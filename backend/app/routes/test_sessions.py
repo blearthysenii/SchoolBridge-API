@@ -40,6 +40,7 @@ from app.schemas.online_test import (
     TestSessionResultsResponse,
 )
 from app.services.ai_analysis import get_or_generate_ai_analysis
+from app.services.ai_feedback_language import normalize_ai_feedback_for_display
 from app.services.student_statistics import calculate_student_statistics, sync_online_attempt_to_results
 from app.utils.security import require_teacher
 
@@ -107,7 +108,12 @@ def effective_answer_points(answer: StudentAnswer) -> int:
 def effective_answer_feedback(answer: StudentAnswer) -> str | None:
     if answer.graded_by == "teacher" and answer.teacher_feedback_override is not None:
         return answer.teacher_feedback_override
-    return answer.ai_feedback_for_teacher
+    return normalize_ai_feedback_for_display(
+        answer.ai_feedback_for_teacher,
+        is_correct=answer.is_correct,
+        points_earned=effective_answer_points(answer),
+        max_points=answer.question.points if answer.question else None,
+    )
 
 
 def teacher_answer_payload(
@@ -117,6 +123,12 @@ def teacher_answer_payload(
     option: QuestionOption | None,
 ) -> dict:
     effective_points = effective_answer_points(answer)
+    ai_feedback = normalize_ai_feedback_for_display(
+        answer.ai_feedback_for_teacher,
+        is_correct=answer.is_correct,
+        points_earned=effective_points,
+        max_points=question.points,
+    )
     return {
         "answer_id": answer.id,
         "question_id": question.id,
@@ -131,7 +143,7 @@ def teacher_answer_payload(
         "ai_points_earned": answer.points_earned,
         "points_earned": effective_points,
         "max_points": question.points,
-        "ai_feedback_for_teacher": answer.ai_feedback_for_teacher,
+        "ai_feedback_for_teacher": ai_feedback,
         "ai_confidence": answer.ai_confidence,
         "needs_teacher_review": answer.needs_teacher_review,
         "teacher_points_override": answer.teacher_points_override,

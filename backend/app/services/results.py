@@ -12,6 +12,7 @@ from app.models.student_attempt import StudentAttempt
 from app.models.test import Test
 from app.models.user import User
 from app.schemas.result import BatchAnswerItem, BatchResultCreate, TestResultUpdateRequest
+from app.services.ai_feedback_language import normalize_ai_feedback_for_display
 from app.services.student_statistics import calculate_student_statistics, sync_online_attempt_to_results
 
 
@@ -132,6 +133,7 @@ def _question_state(
 ) -> dict:
     if online_entry:
         answer, _attempt = online_entry
+        effective_points = _effective_answer_points(answer)
         return {
             "question_id": question.id,
             "question_text": question.question_text,
@@ -139,11 +141,16 @@ def _question_state(
             "student_answer": _student_answer_text(answer),
             "expected_answer": question.expected_answer,
             "current_is_correct": answer.is_correct,
-            "current_points": _effective_answer_points(answer),
+            "current_points": effective_points,
             "ai_points_earned": answer.points_earned,
             "max_points": question.points,
             "graded_by": answer.graded_by,
-            "ai_feedback_for_teacher": answer.ai_feedback_for_teacher,
+            "ai_feedback_for_teacher": normalize_ai_feedback_for_display(
+                answer.ai_feedback_for_teacher,
+                is_correct=answer.is_correct,
+                points_earned=effective_points,
+                max_points=question.points,
+            ),
             "ai_confidence": answer.ai_confidence,
             "teacher_points_override": answer.teacher_points_override,
             "teacher_feedback_override": answer.teacher_feedback_override,
