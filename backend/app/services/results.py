@@ -66,6 +66,14 @@ def _effective_answer_points(answer: StudentAnswer) -> int:
     return answer.points_earned
 
 
+def _student_answer_text(answer: StudentAnswer) -> str | None:
+    if answer.written_answer:
+        return answer.written_answer
+    if answer.selected_option:
+        return answer.selected_option.option_text
+    return None
+
+
 def _online_answer_rank(answer: StudentAnswer, attempt: StudentAttempt) -> tuple:
     teacher_rank = 1 if answer.graded_by == "teacher" and answer.teacher_points_override is not None else 0
     attempt_time = attempt.submitted_at or attempt.created_at or datetime.min
@@ -128,11 +136,16 @@ def _question_state(
             "question_id": question.id,
             "question_text": question.question_text,
             "question_type": question.question_type,
+            "student_answer": _student_answer_text(answer),
+            "expected_answer": question.expected_answer,
             "current_is_correct": answer.is_correct,
             "current_points": _effective_answer_points(answer),
+            "ai_points_earned": answer.points_earned,
             "max_points": question.points,
             "graded_by": answer.graded_by,
             "ai_feedback_for_teacher": answer.ai_feedback_for_teacher,
+            "ai_confidence": answer.ai_confidence,
+            "teacher_points_override": answer.teacher_points_override,
             "teacher_feedback_override": answer.teacher_feedback_override,
             "needs_teacher_review": answer.needs_teacher_review,
             "source_type": "online",
@@ -145,11 +158,16 @@ def _question_state(
             "question_id": question.id,
             "question_text": question.question_text,
             "question_type": question.question_type,
+            "student_answer": None,
+            "expected_answer": question.expected_answer,
             "current_is_correct": manual_result.is_correct,
             "current_points": question.points if manual_result.is_correct else 0,
+            "ai_points_earned": None,
             "max_points": question.points,
             "graded_by": "manual",
             "ai_feedback_for_teacher": None,
+            "ai_confidence": None,
+            "teacher_points_override": None,
             "teacher_feedback_override": None,
             "needs_teacher_review": False,
             "source_type": "manual",
@@ -161,11 +179,16 @@ def _question_state(
         "question_id": question.id,
         "question_text": question.question_text,
         "question_type": question.question_type,
+        "student_answer": None,
+        "expected_answer": question.expected_answer,
         "current_is_correct": None,
         "current_points": None,
+        "ai_points_earned": None,
         "max_points": question.points,
         "graded_by": None,
         "ai_feedback_for_teacher": None,
+        "ai_confidence": None,
+        "teacher_points_override": None,
         "teacher_feedback_override": None,
         "needs_teacher_review": False,
         "source_type": None,
@@ -248,6 +271,19 @@ def _recalculate_attempt_score(attempt: StudentAttempt, db: Session) -> None:
     attempt.percentage = round((score / max_score) * 100, 2) if max_score else 0
 
 
+def _teacher_override_points(answer_data: BatchAnswerItem, question: Question) -> int:
+    if answer_data.points_earned is None:
+        return question.points if answer_data.is_correct else 0
+
+    if answer_data.points_earned < 0 or answer_data.points_earned > question.points:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Piket duhet te jene midis 0 dhe {question.points}",
+        )
+
+    return answer_data.points_earned
+
+
 def update_test_results(
     student_id: int,
     test_id: int,
@@ -270,7 +306,7 @@ def update_test_results(
 
         if online_entry:
             answer, attempt = online_entry
-            answer.teacher_points_override = question.points if answer_data.is_correct else 0
+            answer.teacher_points_override = _teacher_override_points(answer_data, question)
             answer.is_correct = answer_data.is_correct
             answer.needs_teacher_review = False
             answer.graded_by = "teacher"

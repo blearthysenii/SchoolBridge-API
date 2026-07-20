@@ -35,6 +35,7 @@ class ResultWithContextResponse(BaseModel):
 class BatchAnswerItem(BaseModel):
     question_id: int
     is_correct: bool
+    points_earned: int | None = None
 
 
 class BatchResultCreate(BaseModel):
@@ -62,11 +63,16 @@ class TestQuestionResultResponse(BaseModel):
     question_id: int
     question_text: str
     question_type: str
+    student_answer: str | None = None
+    expected_answer: str | None = None
     current_is_correct: bool | None = None
     current_points: int | None = None
+    ai_points_earned: int | None = None
     max_points: int
     graded_by: str | None = None
     ai_feedback_for_teacher: str | None = None
+    ai_confidence: float | None = None
+    teacher_points_override: int | None = None
     teacher_feedback_override: str | None = None
     needs_teacher_review: bool = False
     source_type: str | None = None
