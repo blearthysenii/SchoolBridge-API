@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from io import BytesIO
 import random
 from xml.sax.saxutils import escape
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
@@ -48,10 +49,17 @@ router = APIRouter(prefix="/test-sessions", tags=["Seancat online"])
 
 _SESSION_RANDOM = random.SystemRandom()
 _SESSION_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+KOSOVO_TIME_ZONE = ZoneInfo("Europe/Belgrade")
 
 
 def utcnow_naive() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def to_kosovo_datetime(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(KOSOVO_TIME_ZONE)
 
 
 def generate_session_code(db: Session) -> str:
@@ -717,7 +725,7 @@ def download_session_ai_analysis_pdf(
         Paragraph(f"Seanca: {escape(session.session_code)}", meta_style),
         Paragraph(
             f"Modeli: {escape(analysis.model_name)} · Përditësuar: "
-            f"{analysis.updated_at.strftime('%d.%m.%Y %H:%M')}",
+            f"{to_kosovo_datetime(analysis.updated_at).strftime('%d.%m.%Y %H:%M')}",
             meta_style,
         ),
         Spacer(1, 8),
